@@ -1,0 +1,26 @@
+=== MedicalPlus Pro (ميديكال بلس برو) — Google Play Store Listing ===
+
+[AR]
+اسم التطبيق: ميديكال بلس برو — MedicalPlus Pro
+الوصف المختصر:
+منظومة طبية وبيطرية متكاملة: حجز عيادات، تحاليل، أشعة، غسيل كلوي، وفواتير A4.
+
+الوصف الكامل:
+ميديكال بلس برو (MedicalPlus Pro) هي منظومة إدارة وحجز طبي وبيطري متكاملة تدعم اللغة العربية (RTL) والوضع الليلي والنهاري والتعامل بالجنيه المصري (EGP).
+المميزات الرئيسية:
+- حجز الكشوفات والاستشارات في 16+ تخصصاً طبياً وبيطرياً.
+- معمل التحاليل الطبية والباقات الشاملة مع التحضيرات ومواعيد سحب العينات.
+- قسم الأشعة المتكامل (X-Ray، سونار، دوبلر، إيكو، CT، MRI، PET-CT، أشعة تداخلية).
+- وحدات الغسيل الكلوي والرعاية المتخصصة.
+- العيادة والمستشفى البيطري المتكامل.
+- محرك صارم لمنع تداخل المواعيد على مستوى الطبيب والجهاز والوحدة.
+- سلة خدمات موحدة مع طباعة فواتير وكشوفات حسابات A4 ومشاركة واتساب.
+- نظام حسابات كامل ولوحة إدارة شاملة + نظام قفل وفتح المميزات والباقات للمالك.
+
+[EN]
+App Name: MedicalPlus Pro
+Short Description:
+All-in-one Healthcare & Veterinary Booking, Lab, Radiology, Dialysis & A4 Billing.
+
+Full Description:
+MedicalPlus Pro is a comprehensive Arabic-RTL healthcare and veterinary facility platform in EGP featuring Clinics, Medical Laboratory, Radiology (X-Ray, CT, MRI, PET-CT, Interventional), Renal Dialysis, Veterinary Hospital, strict anti-overlap appointment scheduling, unified A4 invoicing, full admin management, and modular owner feature locks.

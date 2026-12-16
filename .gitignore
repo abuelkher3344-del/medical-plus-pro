@@ -1,0 +1,32 @@
+# Dependencies & Build artifacts
+node_modules/
+app/node_modules/
+server/node_modules/
+dist/
+app/dist/
+server/dist/
+build/
+*.tsbuildinfo
+*.log
+
+# Environment & Local Database
+.env
+.env.local
+server/data/*.db
+server/data/*.db-wal
+server/data/*.db-shm
+
+# Signing Keys, Credentials & Android Binaries (NEVER COMMIT)
+signing/keys/
+*.keystore
+*.jks
+*signing-info.txt
+*.aab
+*.apk
+final-release-package/android/
+بيانات التطبيق الكاملة/الكلمات السرية ومفاتيح التحديثات المستقبلية/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,223 @@
+export type FeatureKey =
+  | 'clinics_consultations'
+  | 'multi_doctor'
+  | 'nursing_staff'
+  | 'medical_lab'
+  | 'radiology_imaging'
+  | 'dialysis_specialized'
+  | 'veterinary_clinic'
+  | 'multi_branch'
+  | 'reports_a4_print'
+  | 'accounts_auth';
+
+export type BundlePresetId =
+  | 'small_clinic'
+  | 'lab_radiology'
+  | 'polyclinic_complex'
+  | 'full_hospital';
+
+export type UserRole = 'owner' | 'admin' | 'staff' | 'patient';
+
+export type FacilityType =
+  | 'integrated_hospital'
+  | 'mega_clinics'
+  | 'polyclinic'
+  | 'medical_lab'
+  | 'radiology_center'
+  | 'specialty_clinic'
+  | 'dialysis_center'
+  | 'vet_hospital';
+
+export interface FacilityConfig {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  facilityType: FacilityType;
+  taglineAr: string;
+  logoText: string;
+  address: string;
+  phone: string;
+  whatsapp: string;
+  workingHours: string;
+  currency: 'EGP';
+  defaultMode: 'human' | 'vet' | 'both';
+}
+
+export type FeatureFlagsMap = Record<FeatureKey, boolean>;
+
+export interface Branch {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  governorate: string;
+  address: string;
+  phone: string;
+  whatsapp: string;
+  workingHours: string;
+  isActive: boolean;
+}
+
+export interface Specialty {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  sector: 'human' | 'vet';
+  iconName: string;
+  descriptionAr: string;
+  isActive: boolean;
+}
+
+export interface Doctor {
+  id: string;
+  nameAr: string;
+  titleAr: string;
+  specialtyId: string;
+  branchId: string;
+  sector: 'human' | 'vet';
+  consultationPrice: number;
+  followupPrice: number;
+  slotDurationMinutes: number;
+  workStart: string;
+  workEnd: string;
+  workDays: string;
+  bioAr: string;
+  isActive: boolean;
+}
+
+export type NursingRole =
+  | 'تمريض عيادات'
+  | 'سحب عينات معمل'
+  | 'فني أشعة'
+  | 'تمريض غسيل كلوي'
+  | 'تمريض عمليات';
+
+export interface NurseTech {
+  id: string;
+  nameAr: string;
+  roleTitle: NursingRole;
+  departmentName: string;
+  branchId: string;
+  phone: string;
+  shiftHours: string;
+  isActive: boolean;
+}
+
+export type LabCategory =
+  | 'تحاليل دم ووظائف'
+  | 'سكر وغدد'
+  | 'هرمونات وفيتامينات'
+  | 'مزارع وفيروسات'
+  | 'باقات التحاليل';
+
+export interface LabTest {
+  id: string;
+  code: string;
+  nameAr: string;
+  category: LabCategory;
+  priceEgp: number;
+  durationMinutes: number;
+  sampleType: string;
+  preparationAr: string;
+  turnaroundHours: number;
+  isPackage: boolean;
+  isActive: boolean;
+}
+
+export type RadiologyTier =
+  | 'أشعة عادية X-Ray'
+  | 'سونار ودوبلر وإيكو'
+  | 'أشعة مقطعية CT'
+  | 'رنين مغناطيسي MRI'
+  | 'أشعة دقيقة ومستعصية وتداخلية';
+
+export interface RadiologyExam {
+  id: string;
+  code: string;
+  nameAr: string;
+  tier: RadiologyTier;
+  deviceId: string;
+  deviceNameAr: string;
+  priceEgp: number;
+  durationMinutes: number;
+  requiresContrast: boolean;
+  preparationAr: string;
+  isActive: boolean;
+}
+
+export interface DialysisService {
+  id: string;
+  nameAr: string;
+  unitId: string;
+  unitNameAr: string;
+  category: 'غسيل كلوي' | 'رعاية متخصصة';
+  priceEgp: number;
+  durationMinutes: number;
+  notesAr: string;
+  isActive: boolean;
+}
+
+export interface VetService {
+  id: string;
+  nameAr: string;
+  category: 'كشف بيطري' | 'تطعيمات' | 'سونار وأشعة بيطرية' | 'تحاليل بيطرية' | 'جراحة وتعقيم' | 'فندقة ورعاية';
+  roomId: string;
+  roomNameAr: string;
+  priceEgp: number;
+  durationMinutes: number;
+  notesAr: string;
+  isActive: boolean;
+}
+
+export interface UserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export type ServiceCategoryType = 'clinic' | 'lab' | 'radiology' | 'dialysis' | 'vet';
+
+export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+
+export interface BookingItemInput {
+  category: ServiceCategoryType;
+  serviceId: string;
+  serviceName: string;
+  resourceKey: string;
+  resourceLabel: string;
+  branchId: string;
+  appointmentDate: string; // YYYY-MM-DD
+  startTime: string;       // HH:MM
+  durationMinutes: number;
+  priceEgp: number;
+  visitType?: 'consultation' | 'followup' | 'procedure';
+  notes?: string;
+}
+
+export interface BookingItem extends BookingItemInput {
+  id: string;
+  bookingId: string;
+  endTime: string;
+  startMinutes: number;
+  endMinutes: number;
+}
+
+export interface Booking {
+  id: string;
+  referenceCode: string;
+  userId: string | null;
+  patientName: string;
+  patientPhone: string;
+  petInfo: string;
+  branchId: string;
+  subtotalEgp: number;
+  discountEgp: number;
+  totalEgp: number;
+  status: BookingStatus;
+  notes: string;
+  createdAt: string;
+  items: BookingItem[];
+}

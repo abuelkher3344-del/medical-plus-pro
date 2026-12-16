@@ -1,0 +1,55 @@
+{
+  "packageId": "io.github.abuelkher3344_del.medicalpluspro",
+  "host": "abuelkher3344-del.github.io",
+  "name": "ميديكال بلس برو — MedicalPlus Pro",
+  "launcherName": "ميديكال بلس",
+  "display": "standalone",
+  "themeColor": "#0F766E",
+  "themeColorDark": "#0F172A",
+  "navigationColor": "#F8FAFC",
+  "navigationColorDark": "#0F172A",
+  "navigationDividerColor": "#CBD5E1",
+  "navigationDividerColorDark": "#1E293B",
+  "backgroundColor": "#F8FAFC",
+  "enableNotifications": true,
+  "startUrl": "/medical-plus-pro/",
+  "iconUrl": "https://abuelkher3344-del.github.io/medical-plus-pro/icons/icon-512.png",
+  "maskableIconUrl": "https://abuelkher3344-del.github.io/medical-plus-pro/icons/icon-512-maskable.png",
+  "splashScreenFadeOutDuration": 250,
+  "signingKey": {
+    "path": "../../signing/keys/android.keystore",
+    "alias": "medicalpluspro"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://abuelkher3344-del.github.io/medical-plus-pro/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://abuelkher3344-del.github.io/medical-plus-pro/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [
+    {
+      "name": "release",
+      "value": "F5:B7:61:D0:33:DC:FC:D7:D2:CB:4B:A0:53:E7:89:0D:2F:99:8B:34:1D:A4:13:8D:73:0E:AD:F9:2C:42:7F:06"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "appVersion": "1.0.0"
+}
