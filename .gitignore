@@ -30,3 +30,9 @@ final-release-package/android/
 .DS_Store
 Thumbs.db
 .vscode/
+# Security & Build Hygiene
+*.p12
+*.pem
+signing-info.txt
+.env.*
+!.env.example

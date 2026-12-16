@@ -1,0 +1,12 @@
+﻿لينك الموبايل: https://abuelkher3344-del.github.io/medical-plus-pro/ (جاهز + حزمة Google Play الموقّعة medical-plus-pro-release.aab و medical-plus-pro-release.apk)
+لينك الكمبيوتر: https://abuelkher3344-del.github.io/medical-plus-pro/
+لينك التجربة: https://abuelkher3344-del.github.io/medical-plus-pro/ (الرابط المباشر الموحّد — يعمل أونلاين وأوفلاين)
+
+================================================================================
+بيانات إضافية — ميديكال بلس برو (MedicalPlus Pro v1.1.0)
+================================================================================
+- مستودع GitHub: https://github.com/abuelkher3344-del/medical-plus-pro
+- سياسة الخصوصية: https://abuelkher3344-del.github.io/medical-plus-pro/privacy.html
+- ملف Digital Asset Links: https://abuelkher3344-del.github.io/medical-plus-pro/.well-known/assetlinks.json
+- معرف الحزمة (Package ID): io.github.abuelkher3344_del.medicalpluspro
+- ملف AAB الجاهز لـ Google Play: النشر النهائي والـ AAB\android\medical-plus-pro-release.aab
