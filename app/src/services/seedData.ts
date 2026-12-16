@@ -4,15 +4,21 @@ import type {
   BundlePresetId,
   DialysisService,
   Doctor,
+  DoctorRank,
   FacilityConfig,
   FacilityType,
   FeatureFlagsMap,
   FeatureKey,
+  HospitalService,
   LabTest,
   NurseTech,
+  PharmacyItem,
   PresetDefinition,
   RadiologyExam,
+  SecurityGateLog,
   Specialty,
+  StaffJobTitle,
+  StaffMember,
   UserAccount,
   VetService,
 } from '../types';
@@ -28,76 +34,175 @@ export const FACILITY_TYPE_LABELS: Record<FacilityType, string> = {
   vet_hospital: 'مستشفى وعيادة بيطرية',
 };
 
+export const DOCTOR_RANKS: DoctorRank[] = [
+  'طبيب امتياز',
+  'طبيب مقيم',
+  'أخصائي',
+  'استشاري',
+  'استشاري أول',
+  'رئيس قسم',
+  'أستاذ مساعد',
+  'أستاذ دكتور',
+  'طبيب بيطري أخصائي',
+  'استشاري بيطري',
+];
+
+export const STAFF_JOB_TITLES: StaffJobTitle[] = [
+  'مدير مستشفى',
+  'نائب مدير',
+  'مدير فرع',
+  'مدير إداري',
+  'طبيب استشاري',
+  'طبيب أخصائي',
+  'طبيب مقيم',
+  'رئيس تمريض',
+  'مشرف تمريض',
+  'ممرض',
+  'ممرضة',
+  'فني تمريض',
+  'مساعد تمريض',
+  'صيدلي',
+  'مساعد صيدلي',
+  'أخصائي تحاليل',
+  'فني مختبر',
+  'أخصائي أشعة',
+  'فني أشعة',
+  'موظف استقبال',
+  'موظف حسابات',
+  'أمين خزينة',
+  'محاسب',
+  'فرد أمن',
+  'مسؤول بوابة',
+  'موظف شؤون عاملين',
+  'كاتب إدخال بيانات',
+  'عامل خدمات ومعاون',
+  'عامل نظافة',
+  'سائق إسعاف أو نقل',
+];
+
 export const FEATURE_META: Record<
   FeatureKey,
   { titleAr: string; descriptionAr: string; category: string }
 > = {
+  human_medicine: {
+    titleAr: 'قطاع الطب البشري بالكامل',
+    descriptionAr: 'القفل العام للطب البشري: عند قفله يختفي المستشفى والعيادات والمعمل والأشعة البشرية وتبقى المنظومة بيطرية فقط.',
+    category: 'القطاع الرئيسي',
+  },
+  veterinary_clinic: {
+    titleAr: 'قطاع الطب والمستشفى البيطري',
+    descriptionAr: 'القفل العام للطب البيطري: عند قفله تختفي العيادة البيطرية والأطباء البيطريون تماماً من الواجهة.',
+    category: 'القطاع الرئيسي',
+  },
+  hospital_wing: {
+    titleAr: 'قسم المستشفى (الداخلي والطوارئ والعمليات والرعاية)',
+    descriptionAr: 'تفعيل قسم المستشفى وحجز الغرف والأجنحة والطوارئ والعمليات والرعاية المركزة.',
+    category: 'المستشفى والعيادات',
+  },
   clinics_consultations: {
-    titleAr: 'الكشوفات والعيادات الخارجية',
-    descriptionAr: 'تفعيل قسم حجز الكشوفات والاستشارات الطبية والعيادات.',
-    category: 'العيادات',
+    titleAr: 'قسم العيادات والكشوفات الخارجية',
+    descriptionAr: 'تفعيل حجز الكشوفات والاستشارات الطبية بالعيادات التخصصية.',
+    category: 'المستشفى والعيادات',
   },
   multi_doctor: {
     titleAr: 'تعدد الأطباء والاستشاريين',
-    descriptionAr: 'السماح بإضافة وعرض أكثر من طبيب واحد في المنظومة (عند القفل يظهر طبيب واحد فقط).',
-    category: 'العيادات',
+    descriptionAr: 'السماح بإضافة وعرض أكثر من طبيب واحد (عند القفل يعمل طبيب واحد فقط).',
+    category: 'المستشفى والعيادات',
   },
   nursing_staff: {
-    titleAr: 'إدارة التمريض والفنيين',
-    descriptionAr: 'إظهار وإدارة طاقم التمريض وسحب العينات وفنيي الأشعة والغسيل.',
-    category: 'الموارد البشرية',
+    titleAr: 'قسم التمريض والفنيين',
+    descriptionAr: 'إظهار قسم التمريض وإدارة الممرضين والممرضات وأرقام البطاقات القومية.',
+    category: 'الطواقم والأمن والصيدلية',
+  },
+  pharmacy_division: {
+    titleAr: 'قسم الصيدلية والمستلزمات الطبية',
+    descriptionAr: 'تفعيل الصيدلية والأدوية والمستلزمات وإدارة المخزون والصرف.',
+    category: 'الطواقم والأمن والصيدلية',
+  },
+  security_gates: {
+    titleAr: 'قسم الأمن والسكيورتي والبوابات',
+    descriptionAr: 'تفعيل إدارة أفراد الأمن والبوابات وسجل الدخول والخروج اليومي.',
+    category: 'الطواقم والأمن والصيدلية',
+  },
+  staff_hr: {
+    titleAr: 'قسم الموظفين والإداريين (HR)',
+    descriptionAr: 'تفعيل إدارة الموظفين والإداريين والرقم القومي وقائمة الـ 30 وظيفة.',
+    category: 'الطواقم والأمن والصيدلية',
   },
   medical_lab: {
     titleAr: 'معمل التحاليل الطبية',
     descriptionAr: 'تفعيل قائمة التحاليل والباقات وأسعارها وحجز مواعيد سحب العينات.',
-    category: 'التشخيص',
+    category: 'التشخيص والرعاية',
   },
   radiology_imaging: {
     titleAr: 'قسم الأشعة العادية والدقيقة والمستعصية',
     descriptionAr: 'تفعيل X-Ray والسونار والمقطعية CT والرنين MRI والأشعة التداخلية.',
-    category: 'التشخيص',
+    category: 'التشخيص والرعاية',
   },
   dialysis_specialized: {
     titleAr: 'وحدات الغسيل الكلوي والرعاية المتخصصة',
     descriptionAr: 'تفعيل حجز جلسات الغسيل الكلوي (HD/HDF) والقساطر والرعاية المتوسطة.',
-    category: 'الرعاية المركزة',
-  },
-  veterinary_clinic: {
-    titleAr: 'العيادة والمستشفى البيطري',
-    descriptionAr: 'تفعيل القطاع البيطري الكامل (كشف، تطعيمات، سونار، جراحة، فندقة).',
-    category: 'القطاع البيطري',
+    category: 'التشخيص والرعاية',
   },
   multi_branch: {
     titleAr: 'تعدد الفروع',
     descriptionAr: 'السماح بإضافة واختيار أكثر من فرع للمنشأة (عند القفل يظهر الفرع الرئيسي فقط).',
-    category: 'الهيكلة',
+    category: 'الإدارة والتقارير',
   },
   reports_a4_print: {
     titleAr: 'التقارير وكشوفات الحسابات والطباعة A4',
     descriptionAr: 'تفعيل تبويب التقارير المالية وإعادة طباعة الفواتير وكشوفات الحساب A4.',
-    category: 'المالية',
+    category: 'الإدارة والتقارير',
   },
   accounts_auth: {
-    titleAr: 'نظام الحسابات وتسجيل الدخول للمرضى والطاقم',
-    descriptionAr: 'تفعيل تسجيل حسابات المرضى وحسابات الاستقبال والطاقم (مع بقاء وصول المالك).',
-    category: 'الأمان',
+    titleAr: 'نظام الحسابات وتسجيل الدخول للمرضى والموظفين',
+    descriptionAr: 'تفعيل إنشاء حسابات المرضى والموظفين وتسجيل الدخول (مع بقاء بوابة المالك).',
+    category: 'الإدارة والتقارير',
   },
 };
 
 export const ALL_FEATURE_KEYS: FeatureKey[] = Object.keys(FEATURE_META) as FeatureKey[];
 
+export function getEffectiveFlags(flags: FeatureFlagsMap) {
+  const human = flags.human_medicine;
+  const vet = flags.veterinary_clinic;
+  return {
+    human,
+    vet,
+    hospital: human && flags.hospital_wing,
+    clinics: human && flags.clinics_consultations,
+    doctors: (human && flags.clinics_consultations) || vet,
+    nursing: flags.nursing_staff,
+    pharmacy: flags.pharmacy_division,
+    security: flags.security_gates,
+    staffHr: flags.staff_hr,
+    lab: human && flags.medical_lab,
+    radiology: human && flags.radiology_imaging,
+    dialysis: human && flags.dialysis_specialized,
+    multiBranch: flags.multi_branch,
+    multiDoctor: flags.multi_doctor,
+    reports: flags.reports_a4_print,
+    accounts: flags.accounts_auth,
+  };
+}
+
 export const BUNDLE_PRESETS: Record<BundlePresetId, PresetDefinition> = {
   small_clinic: {
     nameAr: 'باقة عيادة صغيرة',
-    descriptionAr: 'تشغيل الكشوفات الأساسية لطبيب واحد وفرع واحد والطباعة A4 وقفل الباقي.',
+    descriptionAr: 'تشغيل الطب البشري والعيادات لطبيب واحد وفرع واحد والطباعة A4 وقفل الباقي تماماً.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: false,
+      hospital_wing: false,
       clinics_consultations: true,
       multi_doctor: false,
       nursing_staff: false,
+      pharmacy_division: false,
+      security_gates: false,
+      staff_hr: false,
       medical_lab: false,
       radiology_imaging: false,
       dialysis_specialized: false,
-      veterinary_clinic: false,
       multi_branch: false,
       reports_a4_print: true,
       accounts_auth: false,
@@ -105,15 +210,20 @@ export const BUNDLE_PRESETS: Record<BundlePresetId, PresetDefinition> = {
   },
   lab_radiology: {
     nameAr: 'باقة معمل تحاليل / مركز أشعة',
-    descriptionAr: 'تفعيل التحاليل والأشعة والفنيين والحسابات والتقارير وقفل العيادات والغسيل والبيطري.',
+    descriptionAr: 'تفعيل معمل التحاليل والأشعة والفنيين والتمريض والحسابات والتقارير وقفل العيادات والمستشفى والبيطري.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: false,
+      hospital_wing: false,
       clinics_consultations: false,
       multi_doctor: false,
       nursing_staff: true,
+      pharmacy_division: false,
+      security_gates: false,
+      staff_hr: true,
       medical_lab: true,
       radiology_imaging: true,
       dialysis_specialized: false,
-      veterinary_clinic: false,
       multi_branch: false,
       reports_a4_print: true,
       accounts_auth: true,
@@ -121,15 +231,62 @@ export const BUNDLE_PRESETS: Record<BundlePresetId, PresetDefinition> = {
   },
   polyclinic_complex: {
     nameAr: 'باقة مستوصف / عيادات ضخمة',
-    descriptionAr: 'تفعيل جميع التخصصات والأطباء والتمريض والمعمل والأشعة والفروع والحسابات والتقارير.',
+    descriptionAr: 'تفعيل العيادات والأطباء والتمريض والصيدلية والموظفين والمعمل والأشعة والفروع والتقارير.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: false,
+      hospital_wing: false,
       clinics_consultations: true,
       multi_doctor: true,
       nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
       medical_lab: true,
       radiology_imaging: true,
       dialysis_specialized: false,
+      multi_branch: true,
+      reports_a4_print: true,
+      accounts_auth: true,
+    },
+  },
+  human_only: {
+    nameAr: 'باقة الطب البشري الكامل (قفل البيطري)',
+    descriptionAr: 'تفعيل المستشفى البشري وكل أقسامه والأطباء والصيدلية والأمن والموظفين وإزالة البيطري تماماً.',
+    flags: {
+      human_medicine: true,
       veterinary_clinic: false,
+      hospital_wing: true,
+      clinics_consultations: true,
+      multi_doctor: true,
+      nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
+      medical_lab: true,
+      radiology_imaging: true,
+      dialysis_specialized: true,
+      multi_branch: true,
+      reports_a4_print: true,
+      accounts_auth: true,
+    },
+  },
+  vet_only: {
+    nameAr: 'باقة المستشفى والعيادة البيطرية فقط (قفل البشري)',
+    descriptionAr: 'إخفاء الطب البشري بالكامل (عيادات، مستشفى، معمل، أشعة بشرية، غسيل) والعمل كمنظومة بيطرية خالصة.',
+    flags: {
+      human_medicine: false,
+      veterinary_clinic: true,
+      hospital_wing: false,
+      clinics_consultations: false,
+      multi_doctor: true,
+      nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
+      medical_lab: false,
+      radiology_imaging: false,
+      dialysis_specialized: false,
       multi_branch: true,
       reports_a4_print: true,
       accounts_auth: true,
@@ -137,15 +294,20 @@ export const BUNDLE_PRESETS: Record<BundlePresetId, PresetDefinition> = {
   },
   full_hospital: {
     nameAr: 'باقة مستشفى متكامل (فتح الكل)',
-    descriptionAr: 'فتح جميع الأقسام والمميزات البشرية والبيطرية والفروع والتقارير والحسابات بلا قيود.',
+    descriptionAr: 'فتح جميع الأقسام البشرية والبيطرية والمستشفى والصيدلية والأمن والموظفين والفروع بلا قيود.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: true,
+      hospital_wing: true,
       clinics_consultations: true,
       multi_doctor: true,
       nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
       medical_lab: true,
       radiology_imaging: true,
       dialysis_specialized: true,
-      veterinary_clinic: true,
       multi_branch: true,
       reports_a4_print: true,
       accounts_auth: true,
@@ -155,13 +317,31 @@ export const BUNDLE_PRESETS: Record<BundlePresetId, PresetDefinition> = {
 
 export function getCairoFutureDateStr(daysAhead = 0): string {
   const target = new Date(Date.now() + daysAhead * 86400 * 1000);
-  const fmt = new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Cairo',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  });
-  return fmt.format(target);
+  }).format(target);
+}
+
+export function getArabicDayName(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+  const dt = new Date(`${dateStr}T12:00:00Z`);
+  return new Intl.DateTimeFormat('ar-EG', {
+    timeZone: 'Africa/Cairo',
+    weekday: 'long',
+  }).format(dt);
+}
+
+export function formatArabicTime12h(timeStr: string): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(timeStr.trim());
+  if (!m) return timeStr;
+  const h24 = Number(m[1]);
+  const mm = m[2];
+  const period = h24 >= 12 ? 'م' : 'ص';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${mm} ${period}`;
 }
 
 export interface LocalUserRecord extends UserAccount {
@@ -175,6 +355,10 @@ export interface LocalDatabaseState {
   specialties: Specialty[];
   doctors: Doctor[];
   nursingStaff: NurseTech[];
+  hospitalServices: HospitalService[];
+  pharmacyItems: PharmacyItem[];
+  staffMembers: StaffMember[];
+  securityLogs: SecurityGateLog[];
   labTests: LabTest[];
   radiologyExams: RadiologyExam[];
   dialysisServices: DialysisService[];
@@ -194,7 +378,7 @@ export function createInitialSeedState(): LocalDatabaseState {
       nameAr: 'ميديكال بلس برو — MedicalPlus Pro',
       nameEn: 'MedicalPlus Pro Integrated Healthcare',
       facilityType: 'integrated_hospital',
-      taglineAr: 'المنظومة الطبية والبيطرية المتكاملة — عيادات، معامل، أشعة، غسيل كلوي',
+      taglineAr: 'المنظومة الطبية والبيطرية المتكاملة — مستشفى، عيادات، صيدلية، أمن، معامل، أشعة، غسيل كلوي',
       logoText: 'MP+',
       address: '142 شارع 9 الرئيسي، المعادي — القاهرة، جمهورية مصر العربية',
       phone: '01022334455',
@@ -247,20 +431,20 @@ export function createInitialSeedState(): LocalDatabaseState {
       { id: 'spec-vet', nameAr: 'العيادة البيطرية', nameEn: 'Veterinary Clinic', sector: 'vet', iconName: 'PawPrint', descriptionAr: 'رعاية طبية وجراحية وتحصينات متكاملة للحيوانات الأليفة', isActive: true },
     ],
     doctors: [
-      { id: 'doc-1', nameAr: 'أ.د. طارق عبد الرحمن', titleAr: 'استشاري أول الباطنة والسكر', specialtyId: 'spec-internal', branchId: 'br-maadi', sector: 'human', consultationPrice: 450, followupPrice: 150, slotDurationMinutes: 20, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'زميل الكلية الملكية للأطباء — خبرة 18 عاماً في أمراض الباطنة والغدد الصماء', isActive: true },
-      { id: 'doc-2', nameAr: 'د. سمر محمود الشريف', titleAr: 'أخصائية الباطنة والمناعة', specialtyId: 'spec-internal', branchId: 'br-nasr', sector: 'human', consultationPrice: 350, followupPrice: 120, slotDurationMinutes: 20, workStart: '11:00', workEnd: '21:00', workDays: 'الأحد - الخميس', bioAr: 'متخصصة في أمراض المناعة واضطرابات التمثيل الغذائي', isActive: true },
-      { id: 'doc-3', nameAr: 'أ.د. خالد مصطفى المنشاوي', titleAr: 'أستاذ الجراحة العامة والمناظير', specialtyId: 'spec-surgery', branchId: 'br-maadi', sector: 'human', consultationPrice: 500, followupPrice: 180, slotDurationMinutes: 20, workStart: '12:00', workEnd: '22:00', workDays: 'السبت - الأربعاء', bioAr: 'استشاري جراحات المناظير المتقدمة والغدة الدرقية', isActive: true },
-      { id: 'doc-4', nameAr: 'د. نيرة حسن الفقي', titleAr: 'استشاري الجلدية والليزر', specialtyId: 'spec-derma', branchId: 'br-maadi', sector: 'human', consultationPrice: 400, followupPrice: 140, slotDurationMinutes: 20, workStart: '11:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'خبرة في علاج الأمراض الجلدية التخصصية والعناية بالبشرة', isActive: true },
-      { id: 'doc-5', nameAr: 'د. كريم عادل زكي', titleAr: 'استشاري طب وجراحة الأسنان', specialtyId: 'spec-dental', branchId: 'br-maadi', sector: 'human', consultationPrice: 300, followupPrice: 100, slotDurationMinutes: 30, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'زراعة الأسنان الفورية وتقويم وتركيبات الزيركون', isActive: true },
-      { id: 'doc-6', nameAr: 'أ.د. هشام فؤاد نصار', titleAr: 'استشاري الكلى والغسيل الكلوي', specialtyId: 'spec-urology', branchId: 'br-maadi', sector: 'human', consultationPrice: 480, followupPrice: 160, slotDurationMinutes: 20, workStart: '10:00', workEnd: '21:00', workDays: 'السبت - الخميس', bioAr: 'رئيس وحدة أمراض الكلى والاستصفاء الدموي', isActive: true },
-      { id: 'doc-7', nameAr: 'أ.د. مجدي إبراهيم سلامة', titleAr: 'أستاذ الكبد والجهاز الهضمي', specialtyId: 'spec-hepatology', branchId: 'br-nasr', sector: 'human', consultationPrice: 500, followupPrice: 180, slotDurationMinutes: 20, workStart: '12:00', workEnd: '22:00', workDays: 'السبت - الأربعاء', bioAr: 'مناظير المعدة والقولون وعلاج أمراض الكبد الفيروسية والدهنية', isActive: true },
-      { id: 'doc-8', nameAr: 'د. رانيا صلاح الدين', titleAr: 'استشاري النساء والتوليد', specialtyId: 'spec-obgyn', branchId: 'br-maadi', sector: 'human', consultationPrice: 420, followupPrice: 150, slotDurationMinutes: 20, workStart: '11:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'متابعة الحمل عالي الخطورة والولادة الآمنة', isActive: true },
-      { id: 'doc-9', nameAr: 'د. شريف محمد عزمي', titleAr: 'استشاري طب الأطفال وحديثي الولادة', specialtyId: 'spec-pediatrics', branchId: 'br-nasr', sector: 'human', consultationPrice: 350, followupPrice: 120, slotDurationMinutes: 20, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'رعاية المبتسرين وحساسية الصدر والتغذية العلاجية للأطفال', isActive: true },
-      { id: 'doc-10', nameAr: 'أ.د. وائل حسني الدسوقي', titleAr: 'استشاري جراحة العظام والمفاصل', specialtyId: 'spec-ortho', branchId: 'br-maadi', sector: 'human', consultationPrice: 450, followupPrice: 150, slotDurationMinutes: 20, workStart: '12:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'جراحات المناظير وتغيير المفاصل وإصابات الملاعب', isActive: true },
-      { id: 'doc-11', nameAr: 'أ.د. أيمن رشدي الجندي', titleAr: 'أستاذ القلب والأوعية الدموية', specialtyId: 'spec-cardio', branchId: 'br-maadi', sector: 'human', consultationPrice: 550, followupPrice: 200, slotDurationMinutes: 25, workStart: '11:00', workEnd: '22:00', workDays: 'السبت - الأربعاء', bioAr: 'قسطرة القلب التشخيصية والإيكو ومتابعة قصور الشرايين', isActive: true },
-      { id: 'doc-12', nameAr: 'د. عمرو نبيل فكري', titleAr: 'استشاري المخ والأعصاب', specialtyId: 'spec-neuro', branchId: 'br-nasr', sector: 'human', consultationPrice: 480, followupPrice: 160, slotDurationMinutes: 25, workStart: '13:00', workEnd: '22:00', workDays: 'الأحد - الخميس', bioAr: 'تخطيط المخ الكهربائي وعلاج السكتات الدماغية والصداع', isActive: true },
-      { id: 'doc-13', nameAr: 'د. مريم جرجس حنا', titleAr: 'استشاري طب وجراحة العيون (الرمد)', specialtyId: 'spec-ophtha', branchId: 'br-maadi', sector: 'human', consultationPrice: 380, followupPrice: 130, slotDurationMinutes: 20, workStart: '10:00', workEnd: '21:00', workDays: 'السبت - الخميس', bioAr: 'فحص الشبكية والليزك وجراحات المياه البيضاء', isActive: true },
-      { id: 'doc-14', nameAr: 'د. باسم أحمد الشاذلي', titleAr: 'طبيب بيطري استشاري وجراحة أليفة', specialtyId: 'spec-vet', branchId: 'br-maadi', sector: 'vet', consultationPrice: 280, followupPrice: 100, slotDurationMinutes: 30, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'الطب الباطني والجراحي للقطط والكلاب والحيوانات الأليفة', isActive: true },
+      { id: 'doc-1', nameAr: 'أ.د. طارق عبد الرحمن', titleAr: 'استشاري أول الباطنة والسكر', rankAr: 'استشاري أول', specialtyId: 'spec-internal', branchId: 'br-maadi', sector: 'human', consultationPrice: 450, followupPrice: 150, slotDurationMinutes: 20, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'زميل الكلية الملكية للأطباء — خبرة 18 عاماً في أمراض الباطنة والغدد الصماء', isActive: true },
+      { id: 'doc-2', nameAr: 'د. سمر محمود الشريف', titleAr: 'أخصائية الباطنة والمناعة', rankAr: 'أخصائي', specialtyId: 'spec-internal', branchId: 'br-nasr', sector: 'human', consultationPrice: 350, followupPrice: 120, slotDurationMinutes: 20, workStart: '11:00', workEnd: '21:00', workDays: 'الأحد - الخميس', bioAr: 'متخصصة في أمراض المناعة واضطرابات التمثيل الغذائي', isActive: true },
+      { id: 'doc-3', nameAr: 'أ.د. خالد مصطفى المنشاوي', titleAr: 'أستاذ الجراحة العامة والمناظير', rankAr: 'أستاذ دكتور', specialtyId: 'spec-surgery', branchId: 'br-maadi', sector: 'human', consultationPrice: 500, followupPrice: 180, slotDurationMinutes: 20, workStart: '12:00', workEnd: '22:00', workDays: 'السبت - الأربعاء', bioAr: 'استشاري جراحات المناظير المتقدمة والغدة الدرقية', isActive: true },
+      { id: 'doc-4', nameAr: 'د. نيرة حسن الفقي', titleAr: 'استشاري الجلدية والليزر', rankAr: 'استشاري', specialtyId: 'spec-derma', branchId: 'br-maadi', sector: 'human', consultationPrice: 400, followupPrice: 140, slotDurationMinutes: 20, workStart: '11:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'خبرة في علاج الأمراض الجلدية التخصصية والعناية بالبشرة', isActive: true },
+      { id: 'doc-5', nameAr: 'د. كريم عادل زكي', titleAr: 'استشاري طب وجراحة الأسنان', rankAr: 'استشاري', specialtyId: 'spec-dental', branchId: 'br-maadi', sector: 'human', consultationPrice: 300, followupPrice: 100, slotDurationMinutes: 30, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'زراعة الأسنان الفورية وتقويم وتركيبات الزيركون', isActive: true },
+      { id: 'doc-6', nameAr: 'أ.د. هشام فؤاد نصار', titleAr: 'رئيس قسم الكلى والغسيل الكلوي', rankAr: 'رئيس قسم', specialtyId: 'spec-urology', branchId: 'br-maadi', sector: 'human', consultationPrice: 480, followupPrice: 160, slotDurationMinutes: 20, workStart: '10:00', workEnd: '21:00', workDays: 'السبت - الخميس', bioAr: 'رئيس وحدة أمراض الكلى والاستصفاء الدموي', isActive: true },
+      { id: 'doc-7', nameAr: 'أ.د. مجدي إبراهيم سلامة', titleAr: 'أستاذ الكبد والجهاز الهضمي', rankAr: 'أستاذ دكتور', specialtyId: 'spec-hepatology', branchId: 'br-nasr', sector: 'human', consultationPrice: 500, followupPrice: 180, slotDurationMinutes: 20, workStart: '12:00', workEnd: '22:00', workDays: 'السبت - الأربعاء', bioAr: 'مناظير المعدة والقولون وعلاج أمراض الكبد الفيروسية والدهنية', isActive: true },
+      { id: 'doc-8', nameAr: 'د. رانيا صلاح الدين', titleAr: 'استشاري النساء والتوليد', rankAr: 'استشاري', specialtyId: 'spec-obgyn', branchId: 'br-maadi', sector: 'human', consultationPrice: 420, followupPrice: 150, slotDurationMinutes: 20, workStart: '11:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'متابعة الحمل عالي الخطورة والولادة الآمنة', isActive: true },
+      { id: 'doc-9', nameAr: 'د. شريف محمد عزمي', titleAr: 'أستاذ مساعد طب الأطفال', rankAr: 'أستاذ مساعد', specialtyId: 'spec-pediatrics', branchId: 'br-nasr', sector: 'human', consultationPrice: 350, followupPrice: 120, slotDurationMinutes: 20, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'رعاية المبتسرين وحساسية الصدر والتغذية العلاجية للأطفال', isActive: true },
+      { id: 'doc-10', nameAr: 'أ.د. وائل حسني الدسوقي', titleAr: 'استشاري أول جراحة العظام والمفاصل', rankAr: 'استشاري أول', specialtyId: 'spec-ortho', branchId: 'br-maadi', sector: 'human', consultationPrice: 450, followupPrice: 150, slotDurationMinutes: 20, workStart: '12:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'جراحات المناظير وتغيير المفاصل وإصابات الملاعب', isActive: true },
+      { id: 'doc-11', nameAr: 'أ.د. أيمن رشدي الجندي', titleAr: 'رئيس قسم القلب والأوعية الدموية', rankAr: 'رئيس قسم', specialtyId: 'spec-cardio', branchId: 'br-maadi', sector: 'human', consultationPrice: 550, followupPrice: 200, slotDurationMinutes: 25, workStart: '11:00', workEnd: '22:00', workDays: 'السبت - الأربعاء', bioAr: 'قسطرة القلب التشخيصية والإيكو ومتابعة قصور الشرايين', isActive: true },
+      { id: 'doc-12', nameAr: 'د. عمرو نبيل فكري', titleAr: 'استشاري المخ والأعصاب', rankAr: 'استشاري', specialtyId: 'spec-neuro', branchId: 'br-nasr', sector: 'human', consultationPrice: 480, followupPrice: 160, slotDurationMinutes: 25, workStart: '13:00', workEnd: '22:00', workDays: 'الأحد - الخميس', bioAr: 'تخطيط المخ الكهربائي وعلاج السكتات الدماغية والصداع', isActive: true },
+      { id: 'doc-13', nameAr: 'د. مريم جرجس حنا', titleAr: 'أخصائية طب وجراحة العيون (الرمد)', rankAr: 'أخصائي', specialtyId: 'spec-ophtha', branchId: 'br-maadi', sector: 'human', consultationPrice: 380, followupPrice: 130, slotDurationMinutes: 20, workStart: '10:00', workEnd: '21:00', workDays: 'السبت - الخميس', bioAr: 'فحص الشبكية والليزك وجراحات المياه البيضاء', isActive: true },
+      { id: 'doc-14', nameAr: 'د. باسم أحمد الشاذلي', titleAr: 'استشاري بيطري وجراحة أليفة', rankAr: 'استشاري بيطري', specialtyId: 'spec-vet', branchId: 'br-maadi', sector: 'vet', consultationPrice: 280, followupPrice: 100, slotDurationMinutes: 30, workStart: '10:00', workEnd: '22:00', workDays: 'السبت - الخميس', bioAr: 'الطب الباطني والجراحي للقطط والكلاب والحيوانات الأليفة', isActive: true },
     ],
     nursingStaff: [
       { id: 'nur-1', nameAr: 'أ. فاطمة السيد حسن', roleTitle: 'تمريض عيادات', departmentName: 'العيادات الخارجية', branchId: 'br-maadi', phone: '01011223344', shiftHours: 'صباحي 09:00 - 17:00', isActive: true },
@@ -271,6 +455,44 @@ export function createInitialSeedState(): LocalDatabaseState {
       { id: 'nur-6', nameAr: 'أ. يارا مصطفى كمال', roleTitle: 'سحب عينات معمل', departmentName: 'معمل فرع مدينة نصر', branchId: 'br-nasr', phone: '01155667788', shiftHours: 'صباحي 09:00 - 17:00', isActive: true },
       { id: 'nur-7', nameAr: 'م. يوسف طارق فتحي', roleTitle: 'فني أشعة', departmentName: 'وحدة الأشعة العادية والبانوراما', branchId: 'br-nasr', phone: '01266778899', shiftHours: 'مسائي 13:00 - 21:00', isActive: true },
       { id: 'nur-8', nameAr: 'أ. هبة الله جمال', roleTitle: 'تمريض عيادات', departmentName: 'العيادة البيطرية والتجهيز', branchId: 'br-maadi', phone: '01033445599', shiftHours: 'صباحي 10:00 - 18:00', isActive: true },
+    ],
+    hospitalServices: [
+      { id: 'hosp-ward-1', nameAr: 'إقامة داخلية (غرفة فندقية مفردة — يوم)', wingCategory: 'الأقسام الداخلية', unitId: 'hosp-room-101', unitNameAr: 'القسم الداخلي — غرفة 101', priceEgp: 1800, durationMinutes: 60, notesAr: 'تشمل الرعاية التمريضية والوجبات الطبية ومتابعة الطبيب المقيم', isActive: true },
+      { id: 'hosp-vip-1', nameAr: 'جناح فندقي VIP متكامل (يوم)', wingCategory: 'الأقسام الداخلية', unitId: 'hosp-vip-201', unitNameAr: 'الجناح الفندقي 201', priceEgp: 3500, durationMinutes: 60, notesAr: 'غرفة فندقية بمرافق + متابعة تمريضية مخصصة على مدار الساعة', isActive: true },
+      { id: 'hosp-er-1', nameAr: 'استقبال طوارئ وإسعاف أولي وملاحظة (4 ساعات)', wingCategory: 'الطوارئ', unitId: 'hosp-er-bay1', unitNameAr: 'وحدة الطوارئ السريعة', priceEgp: 650, durationMinutes: 60, notesAr: 'تقييم فوري، تخطيط قلب، محاليل وملاحظة طوارئ', isActive: true },
+      { id: 'hosp-or-1', nameAr: 'حجز غرفة عمليات كبرى مجهزة (ساعة واحدة)', wingCategory: 'العمليات', unitId: 'hosp-or-1', unitNameAr: 'جناح العمليات الرئيسي OR-1', priceEgp: 6500, durationMinutes: 90, notesAr: 'تجهيز تعقيم كامل وأجهزة تخدير وإفاقة متكاملة', isActive: true },
+      { id: 'hosp-icu-1', nameAr: 'حجز سرير رعاية مركزة (ICU — 24 ساعة)', wingCategory: 'الرعاية المركزة', unitId: 'hosp-icu-1', unitNameAr: 'وحدة الرعاية المركزة ICU-1', priceEgp: 4200, durationMinutes: 120, notesAr: 'مراقبة علامات حيوية، تنفس صناعي عند الحاجة، ورعاية أطباء الرعاية', isActive: true },
+      { id: 'hosp-nicu-1', nameAr: 'حضانة حديثي الولادة ومبتسرين (NICU — يوم)', wingCategory: 'الوحدات المتخصصة', unitId: 'hosp-nicu-1', unitNameAr: 'وحدة المبتسرين NICU', priceEgp: 2900, durationMinutes: 120, notesAr: 'حضانة متكاملة مع متابعة استشاري الأطفال وحديثي الولادة', isActive: true },
+    ],
+    pharmacyItems: [
+      { id: 'ph-1', code: 'MED-101', nameAr: 'أوجمنتين 1 جم أقراص (Augmentin 1g - 14 Tab)', category: 'أدوية', stockQty: 85, priceEgp: 195, requiresPrescription: true, expiryDate: '2027-08-01', notesAr: 'مضاد حيوي واسع المجال — يُصرف بروشتة', isActive: true },
+      { id: 'ph-2', code: 'MED-102', nameAr: 'بانادول إكسترا (Panadol Extra - 24 Tab)', category: 'أدوية', stockQty: 140, priceEgp: 68, requiresPrescription: false, expiryDate: '2028-02-01', notesAr: 'مسكن وخافض حرارة', isActive: true },
+      { id: 'ph-3', code: 'MED-103', nameAr: 'كونكور 5 مجم (Concor 5mg - 30 Tab)', category: 'أدوية', stockQty: 64, priceEgp: 115, requiresPrescription: true, expiryDate: '2027-11-01', notesAr: 'لتنظيم ضغط الدم وضربات القلب', isActive: true },
+      { id: 'ph-4', code: 'MED-104', nameAr: 'جلوكوفاج 1000 مجم XR (Glucophage XR)', category: 'أدوية', stockQty: 90, priceEgp: 130, requiresPrescription: true, expiryDate: '2027-09-15', notesAr: 'منظم سكر الدم', isActive: true },
+      { id: 'ph-5', code: 'SUP-201', nameAr: 'جهاز قياس سكر الدم بالدمج مع 50 شريط', category: 'مستلزمات طبية', stockQty: 28, priceEgp: 780, requiresPrescription: false, expiryDate: '2028-12-01', notesAr: 'ضمان 3 سنوات', isActive: true },
+      { id: 'ph-6', code: 'SUP-202', nameAr: 'جهاز نيبولايزر استنشاق للأطفال والكبار', category: 'مستلزمات طبية', stockQty: 19, priceEgp: 950, requiresPrescription: false, expiryDate: '2029-01-01', notesAr: 'شامل الماسك والأنبوب', isActive: true },
+      { id: 'ph-7', code: 'INF-301', nameAr: 'محلول ملحي وريدي معقم 500 مل + جهاز وريد', category: 'محاليل وحقن', stockQty: 120, priceEgp: 55, requiresPrescription: true, expiryDate: '2027-06-01', notesAr: 'استخدام وريدي بالمستشفى أو العيادة', isActive: true },
+      { id: 'ph-8', code: 'ER-401', nameAr: 'حقيبة إسعافات أولية متكاملة (42 قطعة)', category: 'عناية وطوارئ', stockQty: 35, priceEgp: 390, requiresPrescription: false, expiryDate: '2028-05-01', notesAr: 'شاش معقم، بيتادين، رباط ضاغط، لاصق طبي', isActive: true },
+    ],
+    staffMembers: [
+      { id: 'stf-1', fullName: 'د. عادل محمود الشربيني', nationalId: '28104120102345', jobTitle: 'مدير مستشفى', division: 'admin', departmentOrGate: 'الإدارة العليا للمستشفى', branchId: 'br-maadi', phone: '01011122233', shiftHours: 'صباحي 09:00 - 17:00', isActive: true, loginEmail: 'admin@medicalplus.eg', createdAt: nowIso },
+      { id: 'stf-2', fullName: 'أ. فاطمة السيد حسن', nationalId: '29306150104512', jobTitle: 'رئيس تمريض', division: 'nursing', departmentOrGate: 'العيادات الخارجية', branchId: 'br-maadi', phone: '01011223344', shiftHours: 'صباحي 09:00 - 17:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-3', fullName: 'أ. منى عبد العزيز علي', nationalId: '29508200105519', jobTitle: 'أخصائي تحاليل', division: 'lab', departmentOrGate: 'معمل التحاليل الطبية', branchId: 'br-maadi', phone: '01122334455', shiftHours: 'صباحي 08:00 - 16:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-4', fullName: 'م. إسلام حسام الدين', nationalId: '29111030106687', jobTitle: 'فني أشعة', division: 'radiology', departmentOrGate: 'قسم الأشعة المقطعية والرنين', branchId: 'br-maadi', phone: '01233445566', shiftHours: 'مسائي 14:00 - 22:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-5', fullName: 'أ. سارة محمود لطفي', nationalId: '29602140107731', jobTitle: 'ممرضة', division: 'nursing', departmentOrGate: 'وحدة الغسيل الكلوي', branchId: 'br-maadi', phone: '01544556677', shiftHours: 'صباحي 08:00 - 16:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-6', fullName: 'أ. أحمد رمضان عبد الله', nationalId: '29009250108844', jobTitle: 'ممرض', division: 'nursing', departmentOrGate: 'جناح العمليات والطوارئ', branchId: 'br-maadi', phone: '01099887766', shiftHours: 'ليلي 18:00 - 02:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-7', fullName: 'د. نسمة خالد صبري', nationalId: '29403180109922', jobTitle: 'صيدلي', division: 'pharmacy', departmentOrGate: 'الصيدلية الرئيسية — الدور الأرضي', branchId: 'br-maadi', phone: '01077889911', shiftHours: 'صباحي 09:00 - 17:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-8', fullName: 'أ. رامي محسن توفيق', nationalId: '29207090101165', jobTitle: 'مساعد صيدلي', division: 'pharmacy', departmentOrGate: 'صيدلية الطوارئ', branchId: 'br-maadi', phone: '01188990022', shiftHours: 'مسائي 17:00 - 01:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-9', fullName: 'أ. ياسمين محمد عزت', nationalId: '29705110103398', jobTitle: 'موظف استقبال', division: 'admin', departmentOrGate: 'الاستقبال الرئيسي والحجز', branchId: 'br-maadi', phone: '01144556688', shiftHours: 'صباحي 09:00 - 17:00', isActive: true, loginEmail: 'reception@medicalplus.eg', createdAt: nowIso },
+      { id: 'stf-10', fullName: 'أ. محمود فتحي البنا', nationalId: '28812200102247', jobTitle: 'محاسب', division: 'admin', departmentOrGate: 'الحسابات والخزينة', branchId: 'br-maadi', phone: '01222334488', shiftHours: 'صباحي 09:00 - 17:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-11', fullName: 'كابتن/ حسام عبد الجواد', nationalId: '28501150104439', jobTitle: 'مسؤول بوابة', division: 'security', departmentOrGate: 'البوابة الرئيسية (بوابة 1)', branchId: 'br-maadi', phone: '01066554433', shiftHours: 'نوبة أ 08:00 - 20:00', isActive: true, loginEmail: '', createdAt: nowIso },
+      { id: 'stf-12', fullName: 'أ. علاء الدين ربيع', nationalId: '29004040107718', jobTitle: 'فرد أمن', division: 'security', departmentOrGate: 'بوابة الطوارئ والإسعاف (بوابة 2)', branchId: 'br-maadi', phone: '01555443322', shiftHours: 'نوبة ب 20:00 - 08:00', isActive: true, loginEmail: '', createdAt: nowIso },
+    ],
+    securityLogs: [
+      { id: 'sec-1', gateName: 'البوابة الرئيسية (بوابة 1)', guardName: 'كابتن/ حسام عبد الجواد', visitorOrPlate: 'زائر: م. سامح طارق (مراجعة إدارية)', logType: 'دخول', notes: 'تسجيل بطاقة الزائر وتسليم تصريح دخول', createdAt: nowIso },
+      { id: 'sec-2', gateName: 'بوابة الطوارئ والإسعاف (بوابة 2)', guardName: 'أ. علاء الدين ربيع', visitorOrPlate: 'سيارة إسعاف رقم (ط م ر 458)', logType: 'دخول', notes: 'وصول حالة طوارئ وتأمين مسار الطوارئ', createdAt: nowIso },
+      { id: 'sec-3', gateName: 'بوابة العيادات الخارجية', guardName: 'كابتن/ حسام عبد الجواد', visitorOrPlate: 'شحنة مستلزمات الصيدلية — شركة المتحدة', logType: 'دخول', notes: 'فحص إذن التوريد وتوجيهها لمخزن الصيدلية', createdAt: nowIso },
+      { id: 'sec-4', gateName: 'البوابة الرئيسية (بوابة 1)', guardName: 'كابتن/ حسام عبد الجواد', visitorOrPlate: 'مركبة (ق س ن 812)', logType: 'خروج', notes: 'انتهاء الزيارة ومغادرة الجراج', createdAt: nowIso },
     ],
     labTests: [
       { id: 'lab-cbc', code: 'CBC-01', nameAr: 'صورة دم كاملة (CBC)', category: 'تحاليل دم ووظائف', priceEgp: 180, durationMinutes: 15, sampleType: 'دم وريدي (EDTA)', preparationAr: 'لا يشترط الصيام', turnaroundHours: 3, isPackage: false, isActive: true },

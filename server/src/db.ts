@@ -6,13 +6,18 @@ import { getCairoFutureDate } from './time.js';
 import type { BundlePresetId, FeatureFlagsMap, FeatureKey } from './types.js';
 
 export const ALL_FEATURE_KEYS: FeatureKey[] = [
+  'human_medicine',
+  'veterinary_clinic',
+  'hospital_wing',
   'clinics_consultations',
   'multi_doctor',
   'nursing_staff',
+  'pharmacy_division',
+  'security_gates',
+  'staff_hr',
   'medical_lab',
   'radiology_imaging',
   'dialysis_specialized',
-  'veterinary_clinic',
   'multi_branch',
   'reports_a4_print',
   'accounts_auth',
@@ -24,15 +29,20 @@ export const BUNDLE_PRESETS: Record<
 > = {
   small_clinic: {
     nameAr: 'باقة عيادة صغيرة',
-    descriptionAr: 'تشغيل الكشوفات والعيادات الأساسية لطبيب واحد وفرع واحد وقفل الباقي.',
+    descriptionAr: 'تشغيل الطب البشري والعيادات لطبيب واحد وفرع واحد والطباعة A4 وقفل الباقي تماماً.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: false,
+      hospital_wing: false,
       clinics_consultations: true,
       multi_doctor: false,
       nursing_staff: false,
+      pharmacy_division: false,
+      security_gates: false,
+      staff_hr: false,
       medical_lab: false,
       radiology_imaging: false,
       dialysis_specialized: false,
-      veterinary_clinic: false,
       multi_branch: false,
       reports_a4_print: true,
       accounts_auth: false,
@@ -40,15 +50,20 @@ export const BUNDLE_PRESETS: Record<
   },
   lab_radiology: {
     nameAr: 'باقة معمل تحاليل / مركز أشعة',
-    descriptionAr: 'تفعيل معمل التحاليل والأشعة والفنيين والتقارير A4 وقفل الكشوفات والغسيل والبيطري.',
+    descriptionAr: 'تفعيل معمل التحاليل والأشعة والفنيين والتمريض والحسابات والتقارير وقفل العيادات والمستشفى والبيطري.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: false,
+      hospital_wing: false,
       clinics_consultations: false,
       multi_doctor: false,
       nursing_staff: true,
+      pharmacy_division: false,
+      security_gates: false,
+      staff_hr: true,
       medical_lab: true,
       radiology_imaging: true,
       dialysis_specialized: false,
-      veterinary_clinic: false,
       multi_branch: false,
       reports_a4_print: true,
       accounts_auth: true,
@@ -56,15 +71,62 @@ export const BUNDLE_PRESETS: Record<
   },
   polyclinic_complex: {
     nameAr: 'باقة مستوصف / عيادات ضخمة',
-    descriptionAr: 'تفعيل جميع التخصصات وتعدد الأطباء والتمريض والمعمل والأشعة والحسابات والتقارير.',
+    descriptionAr: 'تفعيل العيادات والأطباء والتمريض والصيدلية والموظفين والمعمل والأشعة والفروع والتقارير.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: false,
+      hospital_wing: false,
       clinics_consultations: true,
       multi_doctor: true,
       nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
       medical_lab: true,
       radiology_imaging: true,
       dialysis_specialized: false,
+      multi_branch: true,
+      reports_a4_print: true,
+      accounts_auth: true,
+    },
+  },
+  human_only: {
+    nameAr: 'باقة الطب البشري الكامل (قفل البيطري)',
+    descriptionAr: 'تفعيل المستشفى البشري وكل أقسامه والأطباء والصيدلية والأمن والموظفين وإزالة البيطري تماماً.',
+    flags: {
+      human_medicine: true,
       veterinary_clinic: false,
+      hospital_wing: true,
+      clinics_consultations: true,
+      multi_doctor: true,
+      nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
+      medical_lab: true,
+      radiology_imaging: true,
+      dialysis_specialized: true,
+      multi_branch: true,
+      reports_a4_print: true,
+      accounts_auth: true,
+    },
+  },
+  vet_only: {
+    nameAr: 'باقة المستشفى والعيادة البيطرية فقط (قفل البشري)',
+    descriptionAr: 'إخفاء الطب البشري بالكامل (عيادات، مستشفى، معمل، أشعة بشرية، غسيل) والعمل كمنظومة بيطرية خالصة.',
+    flags: {
+      human_medicine: false,
+      veterinary_clinic: true,
+      hospital_wing: false,
+      clinics_consultations: false,
+      multi_doctor: true,
+      nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
+      medical_lab: false,
+      radiology_imaging: false,
+      dialysis_specialized: false,
       multi_branch: true,
       reports_a4_print: true,
       accounts_auth: true,
@@ -72,15 +134,20 @@ export const BUNDLE_PRESETS: Record<
   },
   full_hospital: {
     nameAr: 'باقة مستشفى متكامل (فتح الكل)',
-    descriptionAr: 'فتح جميع الأقسام والمميزات البشرية والبيطرية والفروع والتقارير والحسابات بلا قيود.',
+    descriptionAr: 'فتح جميع الأقسام البشرية والبيطرية والمستشفى والصيدلية والأمن والموظفين والفروع بلا قيود.',
     flags: {
+      human_medicine: true,
+      veterinary_clinic: true,
+      hospital_wing: true,
       clinics_consultations: true,
       multi_doctor: true,
       nursing_staff: true,
+      pharmacy_division: true,
+      security_gates: true,
+      staff_hr: true,
       medical_lab: true,
       radiology_imaging: true,
       dialysis_specialized: true,
-      veterinary_clinic: true,
       multi_branch: true,
       reports_a4_print: true,
       accounts_auth: true,
@@ -144,6 +211,7 @@ export function initDatabase(dbPath: string): DatabaseSync {
       id TEXT PRIMARY KEY,
       name_ar TEXT NOT NULL,
       title_ar TEXT NOT NULL,
+      rank_ar TEXT NOT NULL DEFAULT 'استشاري',
       specialty_id TEXT NOT NULL,
       branch_id TEXT NOT NULL,
       sector TEXT NOT NULL DEFAULT 'human',
@@ -166,6 +234,56 @@ export function initDatabase(dbPath: string): DatabaseSync {
       phone TEXT NOT NULL,
       shift_hours TEXT NOT NULL,
       is_active INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS hospital_services (
+      id TEXT PRIMARY KEY,
+      name_ar TEXT NOT NULL,
+      wing_category TEXT NOT NULL,
+      unit_id TEXT NOT NULL,
+      unit_name_ar TEXT NOT NULL,
+      price_egp REAL NOT NULL,
+      duration_minutes INTEGER NOT NULL DEFAULT 60,
+      notes_ar TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS pharmacy_items (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL,
+      name_ar TEXT NOT NULL,
+      category TEXT NOT NULL,
+      stock_qty INTEGER NOT NULL DEFAULT 0,
+      price_egp REAL NOT NULL,
+      requires_prescription INTEGER NOT NULL DEFAULT 0,
+      expiry_date TEXT NOT NULL DEFAULT '',
+      notes_ar TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS staff_members (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      national_id TEXT NOT NULL,
+      job_title TEXT NOT NULL,
+      division TEXT NOT NULL,
+      department_or_gate TEXT NOT NULL,
+      branch_id TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      shift_hours TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      login_email TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS security_gate_logs (
+      id TEXT PRIMARY KEY,
+      gate_name TEXT NOT NULL,
+      guard_name TEXT NOT NULL,
+      visitor_or_plate TEXT NOT NULL,
+      log_type TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS lab_tests (
@@ -279,116 +397,130 @@ export function initDatabase(dbPath: string): DatabaseSync {
     );
   `);
 
+  // Safe migration for older DBs missing rank_ar on doctors
+  const docCols = db.prepare('PRAGMA table_info(doctors)').all() as Array<{ name: string }>;
+  if (!docCols.some((c) => c.name === 'rank_ar')) {
+    db.exec("ALTER TABLE doctors ADD COLUMN rank_ar TEXT NOT NULL DEFAULT 'استشاري';");
+  }
+
   seedInitialData(db);
   return db;
 }
 
 function seedInitialData(db: DatabaseSync): void {
-  const existingFacility = db.prepare('SELECT id FROM facility_config LIMIT 1').get();
-  if (existingFacility) return;
-
   const nowIso = new Date().toISOString();
 
-  db.prepare(`
-    INSERT INTO facility_config (
-      id, name_ar, name_en, facility_type, tagline_ar, logo_text,
-      address, phone, whatsapp, working_hours, currency, default_mode
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    'main',
-    'ميديكال بلس برو — MedicalPlus Pro',
-    'MedicalPlus Pro Integrated Healthcare',
-    'integrated_hospital',
-    'المنظومة الطبية والبيطرية المتكاملة — عيادات، معامل، أشعة، غسيل كلوي',
-    'MP+',
-    'شارع 9 الرئيسي، المعادي — القاهرة، جمهورية مصر العربية',
-    '01022334455',
-    '01022334455',
-    'يومياً من 09:00 صباحاً حتى 11:00 مساءً (الطوارئ 24 ساعة)',
-    'EGP',
-    'both'
-  );
-
-  const insertFlag = db.prepare(
-    'INSERT INTO feature_flags (feature_key, enabled, updated_at) VALUES (?, ?, ?)'
+  // Always ensure all 15 feature flags exist
+  const ensureFlag = db.prepare(
+    'INSERT OR IGNORE INTO feature_flags (feature_key, enabled, updated_at) VALUES (?, ?, ?)'
   );
   for (const key of ALL_FEATURE_KEYS) {
-    insertFlag.run(key, 1, nowIso);
+    ensureFlag.run(key, 1, nowIso);
   }
 
-  const insertBranch = db.prepare(`
-    INSERT INTO branches (id, name_ar, name_en, governorate, address, phone, whatsapp, working_hours, is_active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-  `);
-  insertBranch.run(
-    'br-maadi',
-    'الفرع الرئيسي — المعادي',
-    'Maadi Main Medical Complex',
-    'القاهرة',
-    '142 شارع 9، المعادي، القاهرة',
-    '01022334455',
-    '01022334455',
-    '09:00 - 23:00'
-  );
-  insertBranch.run(
-    'br-nasr',
-    'فرع مدينة نصر التخصصي',
-    'Nasr City Specialty Center',
-    'القاهرة',
-    '38 شارع عباس العقاد، مدينة نصر، القاهرة',
-    '01144556677',
-    '01144556677',
-    '10:00 - 22:00'
-  );
+  const existingFacility = db.prepare('SELECT id FROM facility_config LIMIT 1').get();
+  if (!existingFacility) {
+    db.prepare(`
+      INSERT INTO facility_config (
+        id, name_ar, name_en, facility_type, tagline_ar, logo_text,
+        address, phone, whatsapp, working_hours, currency, default_mode
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'main',
+      'ميديكال بلس برو — MedicalPlus Pro',
+      'MedicalPlus Pro Integrated Healthcare',
+      'integrated_hospital',
+      'المنظومة الطبية والبيطرية المتكاملة — مستشفى، عيادات، صيدلية، أمن، معامل، أشعة، غسيل كلوي',
+      'MP+',
+      '142 شارع 9 الرئيسي، المعادي — القاهرة، جمهورية مصر العربية',
+      '01022334455',
+      '01022334455',
+      'يومياً من 09:00 صباحاً حتى 11:00 مساءً (الطوارئ 24 ساعة)',
+      'EGP',
+      'both'
+    );
 
-  const specialtiesSeed: Array<[string, string, string, 'human' | 'vet', string, string]> = [
-    ['spec-internal', 'الباطنة', 'Internal Medicine', 'human', 'Stethoscope', 'تشخيص ومتابعة أمراض الباطنة المزمنة والحادة'],
-    ['spec-surgery', 'الجراحة العامة', 'General Surgery', 'human', 'Scissors', 'جراحات عامة ومناظير واستشارات ما قبل وبعد العمليات'],
-    ['spec-derma', 'الجلدية والتناسلية', 'Dermatology', 'human', 'Sparkles', 'علاج الأمراض الجلدية والتجميل والليزر الطبي'],
-    ['spec-dental', 'طب وجراحة الأسنان', 'Dentistry', 'human', 'Smile', 'علاج الجذور، التركيبات، زراعة وتجميل الأسنان'],
-    ['spec-urology', 'الكلى والمسالك البولية', 'Nephrology & Urology', 'human', 'Droplets', 'أمراض الكلى والمسالك البولية وتفتيت الحصوات'],
-    ['spec-hepatology', 'الكبد والجهاز الهضمي', 'Hepatology & GI', 'human', 'Activity', 'مناظير الجهاز الهضمي وعلاج أمراض الكبد والقولون'],
-    ['spec-dialysis', 'الغسيل الكلوي', 'Renal Dialysis', 'human', 'HeartPulse', 'جلسات الاستصفاء الدموي ووحدات HDF عالية الكفاءة'],
-    ['spec-obgyn', 'النساء والتوليد', 'OB-GYN', 'human', 'Baby', 'متابعة الحمل، السونار رباعي الأبعاد، وأمراض النساء'],
-    ['spec-pediatrics', 'الأطفال وحديثي الولادة', 'Pediatrics', 'human', 'HeartHandshake', 'متابعة النمو، التطعيمات، ورعاية حديثي الولادة'],
-    ['spec-ortho', 'العظام والمفاصل', 'Orthopedics', 'human', 'Bone', 'علاج الكسور، خشونة المفاصل، وإصابات الملاعب'],
-    ['spec-cardio', 'القلب والأوعية الدموية', 'Cardiology', 'human', 'Heart', 'رسم القلب، الإيكو، ومتابعة ضغط الدم والشرايين'],
-    ['spec-neuro', 'المخ والأعصاب', 'Neurology', 'human', 'Brain', 'علاج الصداع المزمن، الصرع، وأمراض الأعصاب الطرفية'],
-    ['spec-ophtha', 'الرمد', 'Ophthalmology', 'human', 'Eye', 'فحص قاع العين، قياس النظر، وجراحات المياه البيضاء'],
-    ['spec-ent', 'الأنف والأذن والحنجرة', 'ENT', 'human', 'Ear', 'مناظير الأنف والأذن وعلاج التهابات الجيوب الأنفية'],
-    ['spec-er', 'الطوارئ', 'Emergency Medicine', 'human', 'Siren', 'استقبال الحالات الحرجة والطوارئ الطبية على مدار الساعة'],
-    ['spec-vet', 'العيادة البيطرية', 'Veterinary Clinic', 'vet', 'PawPrint', 'رعاية طبية وجراحية وتحصينات متكاملة للحيوانات الأليفة'],
-  ];
-  const insertSpec = db.prepare(`
-    INSERT INTO specialties (id, name_ar, name_en, sector, icon_name, description_ar, is_active)
-    VALUES (?, ?, ?, ?, ?, ?, 1)
+    const insertBranch = db.prepare(`
+      INSERT INTO branches (id, name_ar, name_en, governorate, address, phone, whatsapp, working_hours, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `);
+    insertBranch.run('br-maadi', 'الفرع الرئيسي — المعادي', 'Maadi Main Medical Complex', 'القاهرة', '142 شارع 9، المعادي، القاهرة', '01022334455', '01022334455', '09:00 - 23:00');
+    insertBranch.run('br-nasr', 'فرع مدينة نصر التخصصي', 'Nasr City Specialty Center', 'القاهرة', '38 شارع عباس العقاد، مدينة نصر، القاهرة', '01144556677', '01144556677', '10:00 - 22:00');
+
+    const specialtiesSeed: Array<[string, string, string, 'human' | 'vet', string, string]> = [
+      ['spec-internal', 'الباطنة', 'Internal Medicine', 'human', 'Stethoscope', 'تشخيص ومتابعة أمراض الباطنة المزمنة والحادة'],
+      ['spec-surgery', 'الجراحة العامة', 'General Surgery', 'human', 'Scissors', 'جراحات عامة ومناظير واستشارات ما قبل وبعد العمليات'],
+      ['spec-derma', 'الجلدية والتناسلية', 'Dermatology', 'human', 'Sparkles', 'علاج الأمراض الجلدية والتجميل والليزر الطبي'],
+      ['spec-dental', 'طب وجراحة الأسنان', 'Dentistry', 'human', 'Smile', 'علاج الجذور، التركيبات، زراعة وتجميل الأسنان'],
+      ['spec-urology', 'الكلى والمسالك البولية', 'Nephrology & Urology', 'human', 'Droplets', 'أمراض الكلى والمسالك البولية وتفتيت الحصوات'],
+      ['spec-hepatology', 'الكبد والجهاز الهضمي', 'Hepatology & GI', 'human', 'Activity', 'مناظير الجهاز الهضمي وعلاج أمراض الكبد والقولون'],
+      ['spec-dialysis', 'الغسيل الكلوي', 'Renal Dialysis', 'human', 'HeartPulse', 'جلسات الاستصفاء الدموي ووحدات HDF عالية الكفاءة'],
+      ['spec-obgyn', 'النساء والتوليد', 'OB-GYN', 'human', 'Baby', 'متابعة الحمل، السونار رباعي الأبعاد، وأمراض النساء'],
+      ['spec-pediatrics', 'الأطفال وحديثي الولادة', 'Pediatrics', 'human', 'HeartHandshake', 'متابعة النمو، التطعيمات، ورعاية حديثي الولادة'],
+      ['spec-ortho', 'العظام والمفاصل', 'Orthopedics', 'human', 'Bone', 'علاج الكسور، خشونة المفاصل، وإصابات الملاعب'],
+      ['spec-cardio', 'القلب والأوعية الدموية', 'Cardiology', 'human', 'Heart', 'رسم القلب، الإيكو، ومتابعة ضغط الدم والشرايين'],
+      ['spec-neuro', 'المخ والأعصاب', 'Neurology', 'human', 'Brain', 'علاج الصداع المزمن، الصرع، وأمراض الأعصاب الطرفية'],
+      ['spec-ophtha', 'الرمد', 'Ophthalmology', 'human', 'Eye', 'فحص قاع العين، قياس النظر، وجراحات المياه البيضاء'],
+      ['spec-ent', 'الأنف والأذن والحنجرة', 'ENT', 'human', 'Ear', 'مناظير الأنف والأذن وعلاج التهابات الجيوب الأنفية'],
+      ['spec-er', 'الطوارئ', 'Emergency Medicine', 'human', 'Siren', 'استقبال الحالات الحرجة والطوارئ الطبية على مدار الساعة'],
+      ['spec-vet', 'العيادة البيطرية', 'Veterinary Clinic', 'vet', 'PawPrint', 'رعاية طبية وجراحية وتحصينات متكاملة للحيوانات الأليفة'],
+    ];
+    const insertSpec = db.prepare(`
+      INSERT INTO specialties (id, name_ar, name_en, sector, icon_name, description_ar, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, 1)
+    `);
+    for (const s of specialtiesSeed) insertSpec.run(...s);
+  }
+
+  // Ensure owner & admin users exist
+  const insertUser = db.prepare(`
+    INSERT OR IGNORE INTO users (id, full_name, email, phone, role, password_hash, is_active, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?)
   `);
-  for (const s of specialtiesSeed) insertSpec.run(...s);
+  insertUser.run('usr-owner', 'المهندس/ مالك المنظومة (Owner)', 'owner@medicalplus.eg', '01022334455', 'owner', hashPassword('Owner@MP2026!'), nowIso);
+  insertUser.run('usr-admin', 'د. إدارة المستشفى (Facility Admin)', 'admin@medicalplus.eg', '01033445566', 'admin', hashPassword('Admin@MP2026!'), nowIso);
+
+  const hasDoctors = (db.prepare('SELECT COUNT(*) as c FROM doctors').get() as { c: number }).c > 0;
+  const hasHospital = (db.prepare('SELECT COUNT(*) as c FROM hospital_services').get() as { c: number }).c > 0;
+  if (!hasDoctors && !hasHospital) {
+    seedOperationalDemoRecords(db);
+  }
+}
+
+export function seedOperationalDemoRecords(db: DatabaseSync): void {
+  const nowIso = new Date().toISOString();
+
+  const insertUser = db.prepare(`
+    INSERT OR IGNORE INTO users (id, full_name, email, phone, role, password_hash, is_active, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+  insertUser.run('usr-staff', 'أ. ياسمين — الاستقبال والمحاسبة', 'reception@medicalplus.eg', '01144556688', 'staff', hashPassword('Staff@MP2026!'), nowIso);
+  insertUser.run('usr-patient', 'أحمد محمود حسن (مريض تجريبي)', 'patient@medicalplus.eg', '01255667788', 'patient', hashPassword('Patient@MP2026!'), nowIso);
 
   const doctorsSeed: Array<
-    [string, string, string, string, string, 'human' | 'vet', number, number, number, string, string, string, string]
+    [string, string, string, string, string, string, 'human' | 'vet', number, number, number, string, string, string, string]
   > = [
-    ['doc-1', 'أ.د. طارق عبد الرحمن', 'استشاري أول الباطنة والسكر', 'spec-internal', 'br-maadi', 'human', 450, 150, 20, '10:00', '22:00', 'السبت - الخميس', 'زميل الكلية الملكية للأطباء — خبرة 18 عاماً في أمراض الباطنة والغدد الصماء'],
-    ['doc-2', 'د. سمر محمود الشريف', 'أخصائية الباطنة والمناعة', 'spec-internal', 'br-nasr', 'human', 350, 120, 20, '11:00', '21:00', 'الأحد - الخميس', 'متخصصة في أمراض المناعة واضطرابات التمثيل الغذائي'],
-    ['doc-3', 'أ.د. خالد مصطفى المنشاوي', 'أستاذ الجراحة العامة والمناظير', 'spec-surgery', 'br-maadi', 'human', 500, 180, 20, '12:00', '22:00', 'السبت - الأربعاء', 'استشاري جراحات المناظير المتقدمة والغدة الدرقية'],
-    ['doc-4', 'د. نيرة حسن الفقي', 'استشاري الجلدية والليزر', 'spec-derma', 'br-maadi', 'human', 400, 140, 20, '11:00', '22:00', 'السبت - الخميس', 'خبرة في علاج الأمراض الجلدية التخصصية والعناية بالبشرة'],
-    ['doc-5', 'د. كريم عادل زكي', 'استشاري طب وجراحة الأسنان', 'spec-dental', 'br-maadi', 'human', 300, 100, 30, '10:00', '22:00', 'السبت - الخميس', 'زراعة الأسنان الفورية وتقويم وتركيبات الزيركون'],
-    ['doc-6', 'أ.د. هشام فؤاد نصار', 'استشاري الكلى والغسيل الكلوي', 'spec-urology', 'br-maadi', 'human', 480, 160, 20, '10:00', '21:00', 'السبت - الخميس', 'رئيس وحدة أمراض الكلى والاستصفاء الدموي'],
-    ['doc-7', 'أ.د. مجدي إبراهيم سلامة', 'أستاذ الكبد والجهاز الهضمي', 'spec-hepatology', 'br-nasr', 'human', 500, 180, 20, '12:00', '22:00', 'السبت - الأربعاء', 'مناظير المعدة والقولون وعلاج أمراض الكبد الفيروسية والدهنية'],
-    ['doc-8', 'د. رانيا صلاح الدين', 'استشاري النساء والتوليد', 'spec-obgyn', 'br-maadi', 'human', 420, 150, 20, '11:00', '22:00', 'السبت - الخميس', 'متابعة الحمل عالي الخطورة والولادة الآمنة'],
-    ['doc-9', 'د. شريف محمد عزمي', 'استشاري طب الأطفال وحديثي الولادة', 'spec-pediatrics', 'br-nasr', 'human', 350, 120, 20, '10:00', '22:00', 'السبت - الخميس', 'رعاية المبتسرين وحساسية الصدر والتغذية العلاجية للأطفال'],
-    ['doc-10', 'أ.د. وائل حسني الدسوقي', 'استشاري جراحة العظام والمفاصل', 'spec-ortho', 'br-maadi', 'human', 450, 150, 20, '12:00', '22:00', 'السبت - الخميس', 'جراحات المناظير وتغيير المفاصل وإصابات الملاعب'],
-    ['doc-11', 'أ.د. أيمن رشدي الجندي', 'أستاذ القلب والأوعية الدموية', 'spec-cardio', 'br-maadi', 'human', 550, 200, 25, '11:00', '22:00', 'السبت - الأربعاء', 'قسطرة القلب التشخيصية والإيكو ومتابعة قصور الشرايين'],
-    ['doc-12', 'د. عمرو نبيل فكري', 'استشاري المخ والأعصاب', 'spec-neuro', 'br-nasr', 'human', 480, 160, 25, '13:00', '22:00', 'الأحد - الخميس', 'تخطيط المخ الكهربائي وعلاج السكتات الدماغية والصداع'],
-    ['doc-13', 'د. مريم جرجس حنا', 'استشاري طب وجراحة العيون (الرمد)', 'spec-ophtha', 'br-maadi', 'human', 380, 130, 20, '10:00', '21:00', 'السبت - الخميس', 'فحص الشبكية والليزك وجراحات المياه البيضاء'],
-    ['doc-14', 'د. باسم أحمد الشاذلي', 'طبيب بيطري استشاري وجراحة أليفة', 'spec-vet', 'br-maadi', 'vet', 280, 100, 30, '10:00', '22:00', 'السبت - الخميس', 'الطب الباطني والجراحي للقطط والكلاب والحيوانات الأليفة'],
+    ['doc-1', 'أ.د. طارق عبد الرحمن', 'استشاري أول الباطنة والسكر', 'استشاري أول', 'spec-internal', 'br-maadi', 'human', 450, 150, 20, '10:00', '22:00', 'السبت - الخميس', 'زميل الكلية الملكية للأطباء — خبرة 18 عاماً في أمراض الباطنة والغدد الصماء'],
+    ['doc-2', 'د. سمر محمود الشريف', 'أخصائية الباطنة والمناعة', 'أخصائي', 'spec-internal', 'br-nasr', 'human', 350, 120, 20, '11:00', '21:00', 'الأحد - الخميس', 'متخصصة في أمراض المناعة واضطرابات التمثيل الغذائي'],
+    ['doc-3', 'أ.د. خالد مصطفى المنشاوي', 'أستاذ الجراحة العامة والمناظير', 'أستاذ دكتور', 'spec-surgery', 'br-maadi', 'human', 500, 180, 20, '12:00', '22:00', 'السبت - الأربعاء', 'استشاري جراحات المناظير المتقدمة والغدة الدرقية'],
+    ['doc-4', 'د. نيرة حسن الفقي', 'استشاري الجلدية والليزر', 'استشاري', 'spec-derma', 'br-maadi', 'human', 400, 140, 20, '11:00', '22:00', 'السبت - الخميس', 'خبرة في علاج الأمراض الجلدية التخصصية والعناية بالبشرة'],
+    ['doc-5', 'د. كريم عادل زكي', 'استشاري طب وجراحة الأسنان', 'استشاري', 'spec-dental', 'br-maadi', 'human', 300, 100, 30, '10:00', '22:00', 'السبت - الخميس', 'زراعة الأسنان الفورية وتقويم وتركيبات الزيركون'],
+    ['doc-6', 'أ.د. هشام فؤاد نصار', 'رئيس قسم الكلى والغسيل الكلوي', 'رئيس قسم', 'spec-urology', 'br-maadi', 'human', 480, 160, 20, '10:00', '21:00', 'السبت - الخميس', 'رئيس وحدة أمراض الكلى والاستصفاء الدموي'],
+    ['doc-7', 'أ.د. مجدي إبراهيم سلامة', 'أستاذ الكبد والجهاز الهضمي', 'أستاذ دكتور', 'spec-hepatology', 'br-nasr', 'human', 500, 180, 20, '12:00', '22:00', 'السبت - الأربعاء', 'مناظير المعدة والقولون وعلاج أمراض الكبد الفيروسية والدهنية'],
+    ['doc-8', 'د. رانيا صلاح الدين', 'استشاري النساء والتوليد', 'استشاري', 'spec-obgyn', 'br-maadi', 'human', 420, 150, 20, '11:00', '22:00', 'السبت - الخميس', 'متابعة الحمل عالي الخطورة والولادة الآمنة'],
+    ['doc-9', 'د. شريف محمد عزمي', 'أستاذ مساعد طب الأطفال', 'أستاذ مساعد', 'spec-pediatrics', 'br-nasr', 'human', 350, 120, 20, '10:00', '22:00', 'السبت - الخميس', 'رعاية المبتسرين وحساسية الصدر والتغذية العلاجية للأطفال'],
+    ['doc-10', 'أ.د. وائل حسني الدسوقي', 'استشاري أول جراحة العظام والمفاصل', 'استشاري أول', 'spec-ortho', 'br-maadi', 'human', 450, 150, 20, '12:00', '22:00', 'السبت - الخميس', 'جراحات المناظير وتغيير المفاصل وإصابات الملاعب'],
+    ['doc-11', 'أ.د. أيمن رشدي الجندي', 'رئيس قسم القلب والأوعية الدموية', 'رئيس قسم', 'spec-cardio', 'br-maadi', 'human', 550, 200, 25, '11:00', '22:00', 'السبت - الأربعاء', 'قسطرة القلب التشخيصية والإيكو ومتابعة قصور الشرايين'],
+    ['doc-12', 'د. عمرو نبيل فكري', 'استشاري المخ والأعصاب', 'استشاري', 'spec-neuro', 'br-nasr', 'human', 480, 160, 25, '13:00', '22:00', 'الأحد - الخميس', 'تخطيط المخ الكهربائي وعلاج السكتات الدماغية والصداع'],
+    ['doc-13', 'د. مريم جرجس حنا', 'أخصائية طب وجراحة العيون (الرمد)', 'أخصائي', 'spec-ophtha', 'br-maadi', 'human', 380, 130, 20, '10:00', '21:00', 'السبت - الخميس', 'فحص الشبكية والليزك وجراحات المياه البيضاء'],
+    ['doc-14', 'د. باسم أحمد الشاذلي', 'استشاري بيطري وجراحة أليفة', 'استشاري بيطري', 'spec-vet', 'br-maadi', 'vet', 280, 100, 30, '10:00', '22:00', 'السبت - الخميس', 'الطب الباطني والجراحي للقطط والكلاب والحيوانات الأليفة'],
   ];
   const insertDoc = db.prepare(`
-    INSERT INTO doctors (
-      id, name_ar, title_ar, specialty_id, branch_id, sector,
+    INSERT OR IGNORE INTO doctors (
+      id, name_ar, title_ar, rank_ar, specialty_id, branch_id, sector,
       consultation_price, followup_price, slot_duration_minutes,
       work_start, work_end, work_days, bio_ar, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
   for (const d of doctorsSeed) insertDoc.run(...d);
 
@@ -403,10 +535,74 @@ function seedInitialData(db: DatabaseSync): void {
     ['nur-8', 'أ. هبة الله جمال', 'تمريض عيادات', 'العيادة البيطرية والتجهيز', 'br-maadi', '01033445599', 'صباحي 10:00 - 18:00'],
   ];
   const insertNurse = db.prepare(`
-    INSERT INTO nursing_staff (id, name_ar, role_title, department_name, branch_id, phone, shift_hours, is_active)
+    INSERT OR IGNORE INTO nursing_staff (id, name_ar, role_title, department_name, branch_id, phone, shift_hours, is_active)
     VALUES (?, ?, ?, ?, ?, ?, ?, 1)
   `);
   for (const n of nursingSeed) insertNurse.run(...n);
+
+  const hospitalSeed: Array<[string, string, string, string, string, number, number, string]> = [
+    ['hosp-ward-1', 'إقامة داخلية (غرفة فندقية مفردة — يوم)', 'الأقسام الداخلية', 'hosp-room-101', 'القسم الداخلي — غرفة 101', 1800, 60, 'تشمل الرعاية التمريضية والوجبات الطبية ومتابعة الطبيب المقيم'],
+    ['hosp-vip-1', 'جناح فندقي VIP متكامل (يوم)', 'الأقسام الداخلية', 'hosp-vip-201', 'الجناح الفندقي 201', 3500, 60, 'غرفة فندقية بمرافق + متابعة تمريضية مخصصة على مدار الساعة'],
+    ['hosp-er-1', 'استقبال طوارئ وإسعاف أولي وملاحظة (4 ساعات)', 'الطوارئ', 'hosp-er-bay1', 'وحدة الطوارئ السريعة', 650, 60, 'تقييم فوري، تخطيط قلب، محاليل وملاحظة طوارئ'],
+    ['hosp-or-1', 'حجز غرفة عمليات كبرى مجهزة (ساعة واحدة)', 'العمليات', 'hosp-or-1', 'جناح العمليات الرئيسي OR-1', 6500, 90, 'تجهيز تعقيم كامل وأجهزة تخدير وإفاقة متكاملة'],
+    ['hosp-icu-1', 'حجز سرير رعاية مركزة (ICU — 24 ساعة)', 'الرعاية المركزة', 'hosp-icu-1', 'وحدة الرعاية المركزة ICU-1', 4200, 120, 'مراقبة علامات حيوية، تنفس صناعي عند الحاجة، ورعاية أطباء الرعاية'],
+    ['hosp-nicu-1', 'حضانة حديثي الولادة ومبتسرين (NICU — يوم)', 'الوحدات المتخصصة', 'hosp-nicu-1', 'وحدة المبتسرين NICU', 2900, 120, 'حضانة متكاملة مع متابعة استشاري الأطفال وحديثي الولادة'],
+  ];
+  const insertHosp = db.prepare(`
+    INSERT OR IGNORE INTO hospital_services (id, name_ar, wing_category, unit_id, unit_name_ar, price_egp, duration_minutes, notes_ar, is_active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `);
+  for (const h of hospitalSeed) insertHosp.run(...h);
+
+  const pharmSeed: Array<[string, string, string, string, number, number, number, string, string]> = [
+    ['ph-1', 'MED-101', 'أوجمنتين 1 جم أقراص (Augmentin 1g - 14 Tab)', 'أدوية', 85, 195, 1, '2027-08-01', 'مضاد حيوي واسع المجال — يُصرف بروشتة'],
+    ['ph-2', 'MED-102', 'بانادول إكسترا (Panadol Extra - 24 Tab)', 'أدوية', 140, 68, 0, '2028-02-01', 'مسكن وخافض حرارة'],
+    ['ph-3', 'MED-103', 'كونكور 5 مجم (Concor 5mg - 30 Tab)', 'أدوية', 64, 115, 1, '2027-11-01', 'لتنظيم ضغط الدم وضربات القلب'],
+    ['ph-4', 'MED-104', 'جلوكوفاج 1000 مجم XR (Glucophage XR)', 'أدوية', 90, 130, 1, '2027-09-15', 'منظم سكر الدم'],
+    ['ph-5', 'SUP-201', 'جهاز قياس سكر الدم بالدمج مع 50 شريط', 'مستلزمات طبية', 28, 780, 0, '2028-12-01', 'ضمان 3 سنوات'],
+    ['ph-6', 'SUP-202', 'جهاز نيبولايزر استنشاق للأطفال والكبار', 'مستلزمات طبية', 19, 950, 0, '2029-01-01', 'شامل الماسك والأنبوب'],
+    ['ph-7', 'INF-301', 'محلول ملحي وريدي معقم 500 مل + جهاز وريد', 'محاليل وحقن', 120, 55, 1, '2027-06-01', 'استخدام وريدي بالمستشفى أو العيادة'],
+    ['ph-8', 'ER-401', 'حقيبة إسعافات أولية متكاملة (42 قطعة)', 'عناية وطوارئ', 35, 390, 0, '2028-05-01', 'شاش معقم، بيتادين، رباط ضاغط، لاصق طبي'],
+  ];
+  const insertPharm = db.prepare(`
+    INSERT OR IGNORE INTO pharmacy_items (id, code, name_ar, category, stock_qty, price_egp, requires_prescription, expiry_date, notes_ar, is_active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `);
+  for (const p of pharmSeed) insertPharm.run(...p);
+
+  const staffSeed: Array<[string, string, string, string, string, string, string, string, string, string]> = [
+    ['stf-1', 'د. عادل محمود الشربيني', '28104120102345', 'مدير مستشفى', 'admin', 'الإدارة العليا للمستشفى', 'br-maadi', '01011122233', 'صباحي 09:00 - 17:00', 'admin@medicalplus.eg'],
+    ['stf-2', 'أ. فاطمة السيد حسن', '29306150104512', 'رئيس تمريض', 'nursing', 'العيادات الخارجية', 'br-maadi', '01011223344', 'صباحي 09:00 - 17:00', ''],
+    ['stf-3', 'أ. منى عبد العزيز علي', '29508200105519', 'أخصائي تحاليل', 'lab', 'معمل التحاليل الطبية', 'br-maadi', '01122334455', 'صباحي 08:00 - 16:00', ''],
+    ['stf-4', 'م. إسلام حسام الدين', '29111030106687', 'فني أشعة', 'radiology', 'قسم الأشعة المقطعية والرنين', 'br-maadi', '01233445566', 'مسائي 14:00 - 22:00', ''],
+    ['stf-5', 'أ. سارة محمود لطفي', '29602140107731', 'ممرضة', 'nursing', 'وحدة الغسيل الكلوي', 'br-maadi', '01544556677', 'صباحي 08:00 - 16:00', ''],
+    ['stf-6', 'أ. أحمد رمضان عبد الله', '29009250108844', 'ممرض', 'nursing', 'جناح العمليات والطوارئ', 'br-maadi', '01099887766', 'ليلي 18:00 - 02:00', ''],
+    ['stf-7', 'د. نسمة خالد صبري', '29403180109922', 'صيدلي', 'pharmacy', 'الصيدلية الرئيسية — الدور الأرضي', 'br-maadi', '01077889911', 'صباحي 09:00 - 17:00', ''],
+    ['stf-8', 'أ. رامي محسن توفيق', '29207090101165', 'مساعد صيدلي', 'pharmacy', 'صيدلية الطوارئ', 'br-maadi', '01188990022', 'مسائي 17:00 - 01:00', ''],
+    ['stf-9', 'أ. ياسمين محمد عزت', '29705110103398', 'موظف استقبال', 'admin', 'الاستقبال الرئيسي والحجز', 'br-maadi', '01144556688', 'صباحي 09:00 - 17:00', 'reception@medicalplus.eg'],
+    ['stf-10', 'أ. محمود فتحي البنا', '28812200102247', 'محاسب', 'admin', 'الحسابات والخزينة', 'br-maadi', '01222334488', 'صباحي 09:00 - 17:00', ''],
+    ['stf-11', 'كابتن/ حسام عبد الجواد', '28501150104439', 'مسؤول بوابة', 'security', 'البوابة الرئيسية (بوابة 1)', 'br-maadi', '01066554433', 'نوبة أ 08:00 - 20:00', ''],
+    ['stf-12', 'أ. علاء الدين ربيع', '29004040107718', 'فرد أمن', 'security', 'بوابة الطوارئ والإسعاف (بوابة 2)', 'br-maadi', '01555443322', 'نوبة ب 20:00 - 08:00', ''],
+  ];
+  const insertStaff = db.prepare(`
+    INSERT OR IGNORE INTO staff_members (
+      id, full_name, national_id, job_title, division, department_or_gate,
+      branch_id, phone, shift_hours, is_active, login_email, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+  `);
+  for (const s of staffSeed) insertStaff.run(...s, nowIso);
+
+  const secLogsSeed: Array<[string, string, string, string, string, string]> = [
+    ['sec-1', 'البوابة الرئيسية (بوابة 1)', 'كابتن/ حسام عبد الجواد', 'زائر: م. سامح طارق (مراجعة إدارية)', 'دخول', 'تسجيل بطاقة الزائر وتسليم تصريح دخول'],
+    ['sec-2', 'بوابة الطوارئ والإسعاف (بوابة 2)', 'أ. علاء الدين ربيع', 'سيارة إسعاف رقم (ط م ر 458)', 'دخول', 'وصول حالة طوارئ وتأمين مسار الطوارئ'],
+    ['sec-3', 'بوابة العيادات الخارجية', 'كابتن/ حسام عبد الجواد', 'شحنة مستلزمات الصيدلية — شركة المتحدة', 'دخول', 'فحص إذن التوريد وتوجيهها لمخزن الصيدلية'],
+    ['sec-4', 'البوابة الرئيسية (بوابة 1)', 'كابتن/ حسام عبد الجواد', 'مركبة (ق س ن 812)', 'خروج', 'انتهاء الزيارة ومغادرة الجراج'],
+  ];
+  const insertSec = db.prepare(`
+    INSERT OR IGNORE INTO security_gate_logs (id, gate_name, guard_name, visitor_or_plate, log_type, notes, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const lg of secLogsSeed) insertSec.run(...lg, nowIso);
 
   const labSeed: Array<[string, string, string, string, number, number, string, string, number, number]> = [
     ['lab-cbc', 'CBC-01', 'صورة دم كاملة (CBC)', 'تحاليل دم ووظائف', 180, 15, 'دم وريدي (EDTA)', 'لا يشترط الصيام', 3, 0],
@@ -429,7 +625,7 @@ function seedInitialData(db: DatabaseSync): void {
     ['lab-pkg-lk', 'PKG-04', 'باقة اطمئنان الكبد والكلى الشاملة', 'باقات التحاليل', 750, 20, 'دم وريدي', 'يفضل صيام 6 ساعات', 5, 1],
   ];
   const insertLab = db.prepare(`
-    INSERT INTO lab_tests (
+    INSERT OR IGNORE INTO lab_tests (
       id, code, name_ar, category, price_egp, duration_minutes,
       sample_type, preparation_ar, turnaround_hours, is_package, is_active
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
@@ -455,7 +651,7 @@ function seedInitialData(db: DatabaseSync): void {
     ['rad-cpx-mrcp', 'CPX-03', 'رنين مغناطيسي دقيق على القنوات المرارية أو شرايين المخ (MRCP / MRA)', 'أشعة دقيقة ومستعصية وتداخلية', 'dev-mri-15t', 'جهاز الرنين المغناطيسي 1.5 تسلا', 2950, 45, 0, 'صيام 6 ساعات تام قبل الفحص'],
   ];
   const insertRad = db.prepare(`
-    INSERT INTO radiology_exams (
+    INSERT OR IGNORE INTO radiology_exams (
       id, code, name_ar, tier, device_id, device_name_ar,
       price_egp, duration_minutes, requires_contrast, preparation_ar, is_active
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
@@ -471,7 +667,7 @@ function seedInitialData(db: DatabaseSync): void {
     ['care-iv', 'جلسة رعاية متوسطة ومحاليل وريدية تحت إشراف طبي', 'care-proc-1', 'غرفة الإجراءات المعقمة', 'رعاية متخصصة', 450, 60, 'قياس العلامات الحيوية وإعطاء المحاليل الوريدية المقررة'],
   ];
   const insertDia = db.prepare(`
-    INSERT INTO dialysis_services (
+    INSERT OR IGNORE INTO dialysis_services (
       id, name_ar, unit_id, unit_name_ar, category, price_egp, duration_minutes, notes_ar, is_active
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
@@ -486,26 +682,17 @@ function seedInitialData(db: DatabaseSync): void {
     ['vet-board', 'إقامة وفندقة طبية بيطرية مع إشراف بيطري (باليوم)', 'فندقة ورعاية', 'vet-ward-1', 'جناح الرعاية والإقامة البيطرية', 350, 60, 'غرفة مكيفة ومعقمة مع وجبات طبية مخصصة'],
   ];
   const insertVet = db.prepare(`
-    INSERT INTO vet_services (
+    INSERT OR IGNORE INTO vet_services (
       id, name_ar, category, room_id, room_name_ar, price_egp, duration_minutes, notes_ar, is_active
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
   for (const v of vetSeed) insertVet.run(...v);
 
-  const insertUser = db.prepare(`
-    INSERT INTO users (id, full_name, email, phone, role, password_hash, is_active, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-  `);
-  insertUser.run('usr-owner', 'المهندس/ مالك المنظومة (Owner)', 'owner@medicalplus.eg', '01022334455', 'owner', hashPassword('Owner@MP2026!'), nowIso);
-  insertUser.run('usr-admin', 'د. إدارة المستشفى (Facility Admin)', 'admin@medicalplus.eg', '01033445566', 'admin', hashPassword('Admin@MP2026!'), nowIso);
-  insertUser.run('usr-staff', 'أ. ياسمين — الاستقبال والمحاسبة', 'reception@medicalplus.eg', '01144556688', 'staff', hashPassword('Staff@MP2026!'), nowIso);
-  insertUser.run('usr-patient', 'أحمد محمود حسن (مريض تجريبي)', 'patient@medicalplus.eg', '01255667788', 'patient', hashPassword('Patient@MP2026!'), nowIso);
-
   const tomorrow = getCairoFutureDate(1);
   const dayAfter = getCairoFutureDate(2);
 
   db.prepare(`
-    INSERT INTO bookings (
+    INSERT OR IGNORE INTO bookings (
       id, reference_code, user_id, patient_name, patient_phone, pet_info,
       branch_id, subtotal_egp, discount_egp, total_egp, status, notes, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -525,7 +712,7 @@ function seedInitialData(db: DatabaseSync): void {
     nowIso
   );
   db.prepare(`
-    INSERT INTO booking_items (
+    INSERT OR IGNORE INTO booking_items (
       id, booking_id, category, service_id, service_name, resource_key, resource_label,
       branch_id, appointment_date, start_time, end_time, start_minutes, end_minutes,
       duration_minutes, price_egp, visit_type, notes
@@ -550,7 +737,7 @@ function seedInitialData(db: DatabaseSync): void {
     'كشف أول مرة'
   );
   db.prepare(`
-    INSERT INTO booking_items (
+    INSERT OR IGNORE INTO booking_items (
       id, booking_id, category, service_id, service_name, resource_key, resource_label,
       branch_id, appointment_date, start_time, end_time, start_minutes, end_minutes,
       duration_minutes, price_egp, visit_type, notes
@@ -576,7 +763,7 @@ function seedInitialData(db: DatabaseSync): void {
   );
 
   db.prepare(`
-    INSERT INTO bookings (
+    INSERT OR IGNORE INTO bookings (
       id, reference_code, user_id, patient_name, patient_phone, pet_info,
       branch_id, subtotal_egp, discount_egp, total_egp, status, notes, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -596,7 +783,7 @@ function seedInitialData(db: DatabaseSync): void {
     nowIso
   );
   db.prepare(`
-    INSERT INTO booking_items (
+    INSERT OR IGNORE INTO booking_items (
       id, booking_id, category, service_id, service_name, resource_key, resource_label,
       branch_id, appointment_date, start_time, end_time, start_minutes, end_minutes,
       duration_minutes, price_egp, visit_type, notes
@@ -620,6 +807,36 @@ function seedInitialData(db: DatabaseSync): void {
     'procedure',
     'تأكد من خلو المريض من المعادن'
   );
+}
+
+export function wipeAllDemoData(db: DatabaseSync): void {
+  db.exec('BEGIN IMMEDIATE;');
+  try {
+    db.exec(`
+      DELETE FROM booking_items;
+      DELETE FROM bookings;
+      DELETE FROM doctors;
+      DELETE FROM nursing_staff;
+      DELETE FROM staff_members;
+      DELETE FROM hospital_services;
+      DELETE FROM pharmacy_items;
+      DELETE FROM security_gate_logs;
+      DELETE FROM lab_tests;
+      DELETE FROM radiology_exams;
+      DELETE FROM dialysis_services;
+      DELETE FROM vet_services;
+      DELETE FROM users WHERE role NOT IN ('owner', 'admin');
+    `);
+    db.exec('COMMIT;');
+  } catch (err) {
+    db.exec('ROLLBACK;');
+    throw err;
+  }
+}
+
+export function restoreAllDemoData(db: DatabaseSync): void {
+  wipeAllDemoData(db);
+  seedOperationalDemoRecords(db);
 }
 
 export function getFeatureFlagsMap(db: DatabaseSync): FeatureFlagsMap {

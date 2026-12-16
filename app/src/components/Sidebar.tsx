@@ -7,17 +7,24 @@ import {
   ChevronRight,
   FileBarChart2,
   FlaskConical,
+  HeartHandshake,
   HeartPulse,
+  Hospital,
   LayoutGrid,
   Lock,
   LogIn,
   PawPrint,
+  Pill,
   Scan,
+  Shield,
   ShieldCheck,
   ShoppingCart,
   Stethoscope,
+  UserCheck,
+  Users,
   X,
 } from 'lucide-react';
+import { getEffectiveFlags } from '../services/seedData';
 import type { FacilityConfig, FeatureFlagsMap, NavTab, UserAccount } from '../types';
 
 interface SidebarProps {
@@ -45,6 +52,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   user,
   cartCount,
 }) => {
+  const eff = getEffectiveFlags(flags);
+
   const navItems: Array<{
     id: NavTab;
     label: string;
@@ -63,37 +72,73 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'departments',
       label: 'الأقسام والتخصصات',
       icon: <LayoutGrid className="w-5 h-5 shrink-0" />,
-      visible: true,
+      visible: eff.human || eff.vet,
+    },
+    {
+      id: 'hospital',
+      label: 'قسم المستشفى',
+      icon: <Hospital className="w-5 h-5 shrink-0" />,
+      visible: eff.hospital,
     },
     {
       id: 'clinics',
-      label: 'الكشوفات والعيادات',
+      label: 'قسم العيادات والكشوفات',
       icon: <Stethoscope className="w-5 h-5 shrink-0" />,
-      visible: flags.clinics_consultations,
+      visible: eff.clinics,
+    },
+    {
+      id: 'doctors',
+      label: 'قسم الأطباء والاستشاريين',
+      icon: <UserCheck className="w-5 h-5 shrink-0" />,
+      visible: eff.doctors,
+    },
+    {
+      id: 'nursing',
+      label: 'قسم التمريض',
+      icon: <HeartHandshake className="w-5 h-5 shrink-0" />,
+      visible: eff.nursing,
+    },
+    {
+      id: 'pharmacy',
+      label: 'قسم الصيدلية',
+      icon: <Pill className="w-5 h-5 shrink-0" />,
+      visible: eff.pharmacy,
+    },
+    {
+      id: 'security',
+      label: 'قسم الأمن والسكيورتي',
+      icon: <Shield className="w-5 h-5 shrink-0" />,
+      visible: eff.security,
+    },
+    {
+      id: 'staff_hr',
+      label: 'قسم الموظفين والإداريين',
+      icon: <Users className="w-5 h-5 shrink-0" />,
+      visible: eff.staffHr,
     },
     {
       id: 'lab',
       label: 'معمل التحاليل الطبية',
       icon: <FlaskConical className="w-5 h-5 shrink-0" />,
-      visible: flags.medical_lab,
+      visible: eff.lab,
     },
     {
       id: 'radiology',
-      label: 'الأشعة العادية والدقيقة',
+      label: 'قسم الأشعة المتكامل',
       icon: <Scan className="w-5 h-5 shrink-0" />,
-      visible: flags.radiology_imaging,
+      visible: eff.radiology,
     },
     {
       id: 'dialysis',
       label: 'الغسيل الكلوي والرعاية',
       icon: <HeartPulse className="w-5 h-5 shrink-0" />,
-      visible: flags.dialysis_specialized,
+      visible: eff.dialysis,
     },
     {
       id: 'veterinary',
       label: 'العيادة والمستشفى البيطري',
       icon: <PawPrint className="w-5 h-5 shrink-0" />,
-      visible: flags.veterinary_clinic,
+      visible: eff.vet,
     },
     {
       id: 'cart',
@@ -106,13 +151,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'reports',
       label: 'التقارير والطباعة A4',
       icon: <FileBarChart2 className="w-5 h-5 shrink-0" />,
-      visible: flags.reports_a4_print,
+      visible: eff.reports,
     },
     {
       id: 'auth',
       label: user ? 'حسابي وحجوزاتي' : 'الحسابات وتسجيل الدخول',
       icon: <LogIn className="w-5 h-5 shrink-0" />,
-      visible: flags.accounts_auth || Boolean(user),
+      visible: eff.accounts || Boolean(user),
     },
     {
       id: 'admin',
@@ -122,7 +167,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'owner_locks',
-      label: 'قفل وفتح المميزات (المالك)',
+      label: 'بوابة المالك (قفل/فتح)',
       icon: <Lock className="w-5 h-5 shrink-0" />,
       visible: true,
       accent: 'text-amber-600 dark:text-amber-400',
@@ -148,7 +193,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           collapsed ? 'w-20' : 'w-72'
         } ${mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}
       >
-        {/* Brand Header */}
         <div className="flex items-center justify-between gap-2 px-4 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3 overflow-hidden">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white font-black flex items-center justify-center shrink-0 shadow-md">
@@ -161,7 +205,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold truncate flex items-center gap-1">
                   <Activity className="w-3 h-3" />
-                  منظومة طبية متكاملة EGP
+                  {eff.human && eff.vet
+                    ? 'قطاع بشري + بيطري EGP'
+                    : eff.vet
+                      ? 'القطاع البيطري فقط EGP'
+                      : 'القطاع البشري فقط EGP'}
                 </div>
               </div>
             )}
@@ -185,7 +233,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
           {navItems
             .filter((item) => item.visible)
@@ -223,7 +270,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
         </nav>
 
-        {/* Bottom Status Card */}
         {!collapsed && (
           <div className="p-3 border-t border-slate-200 dark:border-slate-800">
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-xs space-y-1">
@@ -232,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   منع تداخل المواعيد
                 </span>
-                <span className="text-emerald-600 dark:text-emerald-400">مفعّل</span>
+                <span className="text-emerald-600 dark:text-emerald-400">مشدّد</span>
               </div>
               <div className="text-slate-500 dark:text-slate-400 truncate">
                 هاتف: {facility.phone} • {facility.currency}

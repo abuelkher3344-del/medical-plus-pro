@@ -3,8 +3,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { getFeatureFlagsMap } from './db.js';
 import { normalizeEgyptPhone } from './security.js';
 import {
+  formatArabicTime12h,
   formatMinutesToTime,
   generateTimeSlots,
+  getArabicDayName,
   getCairoDateParts,
   isPastDateTime,
   isValidDateStr,
@@ -25,12 +27,14 @@ export interface SlotInfo {
   reason?: 'booked' | 'past';
 }
 
-const CATEGORY_FEATURE_MAP: Record<ServiceCategoryType, FeatureKey> = {
-  clinic: 'clinics_consultations',
-  lab: 'medical_lab',
-  radiology: 'radiology_imaging',
-  dialysis: 'dialysis_specialized',
-  vet: 'veterinary_clinic',
+const CATEGORY_FEATURE_MAP: Record<ServiceCategoryType, FeatureKey[]> = {
+  hospital: ['human_medicine', 'hospital_wing'],
+  clinic: ['human_medicine', 'clinics_consultations'],
+  lab: ['human_medicine', 'medical_lab'],
+  radiology: ['human_medicine', 'radiology_imaging'],
+  dialysis: ['human_medicine', 'dialysis_specialized'],
+  pharmacy: ['human_medicine', 'pharmacy_division'],
+  vet: ['veterinary_clinic'],
 };
 
 export function getAvailableSlots(
@@ -132,23 +136,47 @@ export function createUnifiedBooking(
 
   const flags = getFeatureFlagsMap(db);
   for (const item of payload.items) {
-    const requiredFlag = CATEGORY_FEATURE_MAP[item.category];
-    if (!requiredFlag || !flags[requiredFlag]) {
+    // Pharmacy can work even in vet-only mode if pharmacy_division is unlocked
+    const requiredFlags =
+      item.category === 'pharmacy'
+        ? (['pharmacy_division'] as FeatureKey[])
+        : CATEGORY_FEATURE_MAP[item.category];
+
+    if (!requiredFlags || requiredFlags.some((f) => !flags[f])) {
+      const lockedFlag = requiredFlags?.find((f) => !flags[f]);
       throw new BookingError(
         403,
         'MODULE_LOCKED',
-        `القسم المطلوب (${item.serviceName}) مقفول حالياً من قِبل المالك.`,
-        { feature: requiredFlag }
+        `القسم المطلوب للخدمة (${item.serviceName}) مقفول حالياً من قِبل المالك.`,
+        { feature: lockedFlag }
       );
+    }
+
+    // Also enforce human_medicine vs veterinary_clinic on doctor resources inside clinics/vet
+    if (item.category === 'clinic' && item.resourceKey.startsWith('doctor:')) {
+      const docId = item.resourceKey.replace('doctor:', '');
+      const docRow = db.prepare('SELECT sector FROM doctors WHERE id = ?').get(docId) as
+        | { sector: string }
+        | undefined;
+      if (docRow?.sector === 'vet' && !flags.veterinary_clinic) {
+        throw new BookingError(403, 'MODULE_LOCKED', 'القطاع البيطري مقفول حالياً.', {
+          feature: 'veterinary_clinic',
+        });
+      }
+      if (docRow?.sector !== 'vet' && !flags.human_medicine) {
+        throw new BookingError(403, 'MODULE_LOCKED', 'الطب البشري مقفول حالياً.', {
+          feature: 'human_medicine',
+        });
+      }
     }
   }
 
-  // Validate item time formats, past dates, and intra-cart overlaps before transaction
   const normalizedItems: Array<
-    BookingItemInput & { startMinutes: number; endMinutes: number; endTime: string }
+    BookingItemInput & { startMinutes: number; endMinutes: number; endTime: string; isTimedResource: boolean }
   > = [];
 
   for (const item of payload.items) {
+    const isTimedResource = item.category !== 'pharmacy';
     if (!isValidDateStr(item.appointmentDate)) {
       throw new BookingError(400, 'INVALID_DATE', `تاريخ غير صالح للخدمة: ${item.serviceName}`);
     }
@@ -156,30 +184,35 @@ export function createUnifiedBooking(
     if (startMin < 0) {
       throw new BookingError(400, 'INVALID_TIME', `وقت غير صالح للخدمة: ${item.serviceName}`);
     }
-    if (isPastDateTime(item.appointmentDate, item.startTime)) {
+    if (isTimedResource && isPastDateTime(item.appointmentDate, item.startTime)) {
+      const dayName = getArabicDayName(item.appointmentDate);
       throw new BookingError(
         400,
         'PAST_TIME',
-        `لا يمكن الحجز في موعد قديم أو منقضٍ (${item.appointmentDate} ${item.startTime}) للخدمة: ${item.serviceName}`
+        `لا يمكن الحجز في موعد قديم أو منقضٍ (يوم ${dayName} ${item.appointmentDate} الساعة ${formatArabicTime12h(item.startTime)}) للخدمة: ${item.serviceName}`
       );
     }
     const dur = Math.max(10, Math.min(360, Number(item.durationMinutes) || 20));
     const endMin = startMin + dur;
     const endTime = formatMinutesToTime(endMin);
 
-    const intraConflict = normalizedItems.find(
-      (other) =>
-        other.resourceKey === item.resourceKey &&
-        other.appointmentDate === item.appointmentDate &&
-        other.startMinutes < endMin &&
-        other.endMinutes > startMin
-    );
-    if (intraConflict) {
-      throw new BookingError(
-        409,
-        'OVERLAP_CONFLICT',
-        `يوجد تعارض زمني داخل نفس السلة على (${item.resourceLabel}) في ${item.appointmentDate} الساعة ${item.startTime}.`
+    if (isTimedResource) {
+      const intraConflict = normalizedItems.find(
+        (other) =>
+          other.isTimedResource &&
+          other.resourceKey === item.resourceKey &&
+          other.appointmentDate === item.appointmentDate &&
+          other.startMinutes < endMin &&
+          other.endMinutes > startMin
       );
+      if (intraConflict) {
+        const dayName = getArabicDayName(item.appointmentDate);
+        throw new BookingError(
+          409,
+          'OVERLAP_CONFLICT',
+          `يوجد تعارض زمني داخل نفس السلة على (${item.resourceLabel}) يوم ${dayName} ${item.appointmentDate} الساعة ${formatArabicTime12h(item.startTime)}.`
+        );
+      }
     }
 
     normalizedItems.push({
@@ -188,6 +221,7 @@ export function createUnifiedBooking(
       startMinutes: startMin,
       endMinutes: endMin,
       endTime,
+      isTimedResource,
     });
   }
 
@@ -216,6 +250,7 @@ export function createUnifiedBooking(
     `);
 
     for (const item of normalizedItems) {
+      if (!item.isTimedResource) continue;
       const conflict = checkStmt.get(
         item.resourceKey,
         item.appointmentDate,
@@ -224,10 +259,11 @@ export function createUnifiedBooking(
       ) as { service_name: string; start_time: string; end_time: string } | undefined;
 
       if (conflict) {
+        const dayName = getArabicDayName(item.appointmentDate);
         throw new BookingError(
           409,
           'OVERLAP_CONFLICT',
-          `الموعد محجوز بالفعل (تعارض زمني) على ${item.resourceLabel} بتاريخ ${item.appointmentDate} بين ${conflict.start_time} و ${conflict.end_time}. يرجى اختيار توقيت آخر.`
+          `مرفوض (منع التداخل): الموعد محجوز مسبقاً على ${item.resourceLabel} يوم ${dayName} الموافق ${item.appointmentDate} الساعة ${formatArabicTime12h(conflict.start_time)}. يرجى اختيار ساعة أو يوم آخر.`
         );
       }
     }
@@ -283,9 +319,23 @@ export function createUnifiedBooking(
         item.notes || ''
       );
       savedItems.push({
-        ...item,
         id: itemId,
         bookingId,
+        category: item.category,
+        serviceId: item.serviceId,
+        serviceName: item.serviceName,
+        resourceKey: item.resourceKey,
+        resourceLabel: item.resourceLabel,
+        branchId: item.branchId || payload.branchId || 'br-maadi',
+        appointmentDate: item.appointmentDate,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        startMinutes: item.startMinutes,
+        endMinutes: item.endMinutes,
+        durationMinutes: item.durationMinutes,
+        priceEgp: Number(item.priceEgp || 0),
+        visitType: item.visitType || 'procedure',
+        notes: item.notes || '',
       });
     }
 
@@ -316,7 +366,7 @@ export function createUnifiedBooking(
     const itemsSummary = savedItems
       .map(
         (i, idx) =>
-          `${idx + 1}. ${i.serviceName} (${i.appointmentDate} - ${i.startTime}) = ${i.priceEgp} EGP`
+          `${idx + 1}. ${i.serviceName} (${getArabicDayName(i.appointmentDate)} ${i.appointmentDate} - ${formatArabicTime12h(i.startTime)}) = ${i.priceEgp} EGP`
       )
       .join('\n');
     const waMsg = encodeURIComponent(

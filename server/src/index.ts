@@ -4,7 +4,14 @@ import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import { fileURLToPath } from 'node:url';
-import { ALL_FEATURE_KEYS, BUNDLE_PRESETS, getFeatureFlagsMap, initDatabase } from './db.js';
+import {
+  ALL_FEATURE_KEYS,
+  BUNDLE_PRESETS,
+  getFeatureFlagsMap,
+  initDatabase,
+  restoreAllDemoData,
+  wipeAllDemoData,
+} from './db.js';
 import {
   BookingError,
   createUnifiedBooking,
@@ -18,6 +25,7 @@ import {
   hashPassword,
   isFeatureEnabled,
   normalizeEgyptPhone,
+  normalizeNationalId,
   requireAuth,
   requireFeature,
   requireOwnerMaster,
@@ -89,6 +97,7 @@ function mapDoctor(r: Record<string, unknown>) {
     id: String(r.id),
     nameAr: String(r.name_ar),
     titleAr: String(r.title_ar),
+    rankAr: String(r.rank_ar || 'استشاري'),
     specialtyId: String(r.specialty_id),
     branchId: String(r.branch_id),
     sector: String(r.sector) as 'human' | 'vet',
@@ -113,6 +122,64 @@ function mapNurse(r: Record<string, unknown>) {
     phone: String(r.phone),
     shiftHours: String(r.shift_hours),
     isActive: Number(r.is_active) === 1,
+  };
+}
+
+function mapHospitalService(r: Record<string, unknown>) {
+  return {
+    id: String(r.id),
+    nameAr: String(r.name_ar),
+    wingCategory: String(r.wing_category),
+    unitId: String(r.unit_id),
+    unitNameAr: String(r.unit_name_ar),
+    priceEgp: Number(r.price_egp),
+    durationMinutes: Number(r.duration_minutes),
+    notesAr: String(r.notes_ar),
+    isActive: Number(r.is_active) === 1,
+  };
+}
+
+function mapPharmacyItem(r: Record<string, unknown>) {
+  return {
+    id: String(r.id),
+    code: String(r.code),
+    nameAr: String(r.name_ar),
+    category: String(r.category),
+    stockQty: Number(r.stock_qty),
+    priceEgp: Number(r.price_egp),
+    requiresPrescription: Number(r.requires_prescription) === 1,
+    expiryDate: String(r.expiry_date || ''),
+    notesAr: String(r.notes_ar || ''),
+    isActive: Number(r.is_active) === 1,
+  };
+}
+
+function mapStaffMember(r: Record<string, unknown>) {
+  return {
+    id: String(r.id),
+    fullName: String(r.full_name),
+    nationalId: String(r.national_id),
+    jobTitle: String(r.job_title),
+    division: String(r.division),
+    departmentOrGate: String(r.department_or_gate),
+    branchId: String(r.branch_id),
+    phone: String(r.phone),
+    shiftHours: String(r.shift_hours),
+    isActive: Number(r.is_active) === 1,
+    loginEmail: String(r.login_email || ''),
+    createdAt: String(r.created_at),
+  };
+}
+
+function mapSecurityLog(r: Record<string, unknown>) {
+  return {
+    id: String(r.id),
+    gateName: String(r.gate_name),
+    guardName: String(r.guard_name),
+    visitorOrPlate: String(r.visitor_or_plate),
+    logType: String(r.log_type),
+    notes: String(r.notes || ''),
+    createdAt: String(r.created_at),
   };
 }
 
@@ -186,17 +253,20 @@ function logAudit(actorEmail: string, action: string, details: string) {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    service: 'MedicalPlus Pro API',
+    service: 'MedicalPlus Pro API v1.1.0',
     currency: 'EGP',
     timezone: 'Africa/Cairo',
     sqlite: true,
   });
 });
 
-// Bootstrap payload — strictly filters out locked modules!
+// Bootstrap payload — HARD-ENFORCES every lock including human_medicine vs veterinary_clinic!
 app.get('/api/bootstrap', (req: AuthenticatedRequest, res) => {
   const facilityRow = db.prepare('SELECT * FROM facility_config LIMIT 1').get() as Record<string, unknown>;
   const featureFlags = getFeatureFlagsMap(db);
+  const humanOn = featureFlags.human_medicine;
+  const vetOn = featureFlags.veterinary_clinic;
+
   const allBranches = (db.prepare('SELECT * FROM branches ORDER BY id').all() as Array<Record<string, unknown>>).map(
     mapBranch
   );
@@ -205,43 +275,77 @@ app.get('/api/bootstrap', (req: AuthenticatedRequest, res) => {
   const allSpecialties = (
     db.prepare('SELECT * FROM specialties ORDER BY rowid').all() as Array<Record<string, unknown>>
   ).map(mapSpecialty);
-  const specialties = featureFlags.veterinary_clinic
-    ? allSpecialties
-    : allSpecialties.filter((s) => s.sector !== 'vet');
+  const specialties = allSpecialties.filter(
+    (s) => (s.sector === 'human' && humanOn) || (s.sector === 'vet' && vetOn)
+  );
 
-  let doctors = featureFlags.clinics_consultations
-    ? (db.prepare('SELECT * FROM doctors ORDER BY rowid').all() as Array<Record<string, unknown>>).map(mapDoctor)
-    : [];
-  if (!featureFlags.veterinary_clinic) {
-    doctors = doctors.filter((d) => d.sector !== 'vet');
-  }
+  const allDoctors = (db.prepare('SELECT * FROM doctors ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
+    mapDoctor
+  );
+  let doctors = allDoctors.filter(
+    (d) => (d.sector === 'human' && humanOn && featureFlags.clinics_consultations) || (d.sector === 'vet' && vetOn)
+  );
   if (!featureFlags.multi_doctor && doctors.length > 1) {
     doctors = doctors.slice(0, 1);
   }
 
   const nursingStaff = featureFlags.nursing_staff
-    ? (db.prepare('SELECT * FROM nursing_staff ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
-        mapNurse
+    ? (db.prepare('SELECT * FROM nursing_staff ORDER BY rowid').all() as Array<Record<string, unknown>>).map(mapNurse)
+    : [];
+
+  const hospitalServices =
+    humanOn && featureFlags.hospital_wing
+      ? (db.prepare('SELECT * FROM hospital_services ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
+          mapHospitalService
+        )
+      : [];
+
+  const pharmacyItems = featureFlags.pharmacy_division
+    ? (db.prepare('SELECT * FROM pharmacy_items ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
+        mapPharmacyItem
       )
     : [];
 
-  const labTests = featureFlags.medical_lab
-    ? (db.prepare('SELECT * FROM lab_tests ORDER BY rowid').all() as Array<Record<string, unknown>>).map(mapLab)
+  const staffMembers =
+    featureFlags.staff_hr || featureFlags.nursing_staff || featureFlags.security_gates
+      ? (db.prepare('SELECT * FROM staff_members ORDER BY rowid').all() as Array<Record<string, unknown>>)
+          .map(mapStaffMember)
+          .filter((st) => {
+            if (st.division === 'security') return featureFlags.security_gates;
+            if (st.division === 'nursing') return featureFlags.nursing_staff || featureFlags.staff_hr;
+            if (st.division === 'pharmacy') return featureFlags.pharmacy_division || featureFlags.staff_hr;
+            return featureFlags.staff_hr;
+          })
+      : [];
+
+  const securityLogs = featureFlags.security_gates
+    ? (
+        db.prepare('SELECT * FROM security_gate_logs ORDER BY created_at DESC').all() as Array<
+          Record<string, unknown>
+        >
+      ).map(mapSecurityLog)
     : [];
 
-  const radiologyExams = featureFlags.radiology_imaging
-    ? (db.prepare('SELECT * FROM radiology_exams ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
-        mapRadiology
-      )
-    : [];
+  const labTests =
+    humanOn && featureFlags.medical_lab
+      ? (db.prepare('SELECT * FROM lab_tests ORDER BY rowid').all() as Array<Record<string, unknown>>).map(mapLab)
+      : [];
 
-  const dialysisServices = featureFlags.dialysis_specialized
-    ? (db.prepare('SELECT * FROM dialysis_services ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
-        mapDialysis
-      )
-    : [];
+  const radiologyExams =
+    humanOn && featureFlags.radiology_imaging
+      ? (db.prepare('SELECT * FROM radiology_exams ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
+          mapRadiology
+        )
+      : [];
 
-  const vetServices = featureFlags.veterinary_clinic
+  const dialysisServices =
+    humanOn && featureFlags.dialysis_specialized
+      ? (db.prepare('SELECT * FROM dialysis_services ORDER BY rowid').all() as Array<Record<string, unknown>>).map(
+          mapDialysis
+        )
+      : [];
+
+  const vetServices = vetOn
     ? (db.prepare('SELECT * FROM vet_services ORDER BY rowid').all() as Array<Record<string, unknown>>).map(mapVet)
     : [];
 
@@ -271,6 +375,10 @@ app.get('/api/bootstrap', (req: AuthenticatedRequest, res) => {
     specialties,
     doctors,
     nursingStaff,
+    hospitalServices,
+    pharmacyItems,
+    staffMembers,
+    securityLogs,
     labTests,
     radiologyExams,
     dialysisServices,
@@ -301,7 +409,6 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const role = String(row.role) as UserRole;
-  // Note: If accounts_auth is locked, only Owner and Admin can sign in to manage/unlock system.
   if (!isFeatureEnabled(db, 'accounts_auth') && role !== 'owner' && role !== 'admin') {
     res.status(403).json({
       error: 'MODULE_LOCKED',
@@ -345,6 +452,7 @@ app.post('/api/auth/register', (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   const phoneCheck = normalizeEgyptPhone(String(req.body?.phone || ''));
+  const accountType = req.body?.accountType === 'staff' ? 'staff' : 'patient';
 
   if (fullName.length < 2) {
     res.status(400).json({ error: 'INVALID_NAME', message: 'يرجى إدخال الاسم الكامل.' });
@@ -363,6 +471,16 @@ app.post('/api/auth/register', (req, res) => {
     return;
   }
 
+  let nationalIdClean = '';
+  if (accountType === 'staff') {
+    const nid = normalizeNationalId(String(req.body?.nationalId || ''));
+    if (!nid.valid) {
+      res.status(400).json({ error: 'INVALID_NATIONAL_ID', message: 'رقم البطاقة الشخصية (الرقم القومي) يجب أن يكون 14 رقماً.' });
+      return;
+    }
+    nationalIdClean = nid.clean;
+  }
+
   const exists = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(email);
   if (exists) {
     res.status(409).json({ error: 'EMAIL_EXISTS', message: 'هذا البريد الإلكتروني مسجل بالفعل.' });
@@ -371,20 +489,44 @@ app.post('/api/auth/register', (req, res) => {
 
   const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
   const nowIso = new Date().toISOString();
+  const role: UserRole = accountType === 'staff' ? 'staff' : 'patient';
+
   db.prepare(
     'INSERT INTO users (id, full_name, email, phone, role, password_hash, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)'
-  ).run(id, fullName, email, phoneCheck.local, 'patient', hashPassword(password), nowIso);
+  ).run(id, fullName, email, phoneCheck.local, role, hashPassword(password), nowIso);
+
+  if (accountType === 'staff') {
+    const stId = `stf-${crypto.randomUUID().slice(0, 8)}`;
+    db.prepare(`
+      INSERT INTO staff_members (
+        id, full_name, national_id, job_title, division, department_or_gate,
+        branch_id, phone, shift_hours, is_active, login_email, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    `).run(
+      stId,
+      fullName,
+      nationalIdClean,
+      String(req.body?.jobTitle || 'موظف استقبال'),
+      String(req.body?.division || 'admin'),
+      String(req.body?.departmentOrGate || 'الإدارة والاستقبال'),
+      String(req.body?.branchId || 'br-maadi'),
+      phoneCheck.local,
+      String(req.body?.shiftHours || 'صباحي 09:00 - 17:00'),
+      email,
+      nowIso
+    );
+  }
 
   const user = {
     id,
     fullName,
     email,
     phone: phoneCheck.local,
-    role: 'patient' as UserRole,
+    role,
     isActive: true,
     createdAt: nowIso,
   };
-  const token = signToken({ sub: id, role: 'patient', email, fullName });
+  const token = signToken({ sub: id, role, email, fullName });
   res.status(201).json({ token, user });
 });
 
@@ -588,6 +730,26 @@ app.post('/api/owner/preset', requireOwnerMaster, (req: AuthenticatedRequest, re
   res.json({ presetId, featureFlags: getFeatureFlagsMap(db) });
 });
 
+// ================= WIPE & RESTORE DEMO DATA =================
+app.post('/api/admin/wipe-demo-data', requireRole('owner', 'admin'), (req: AuthenticatedRequest, res) => {
+  if (req.body?.confirmWipe !== 'WIPE_ALL_DEMO_DATA') {
+    res.status(400).json({
+      error: 'CONFIRMATION_REQUIRED',
+      message: 'يرجى تأكيد مسح جميع البيانات التجريبية وتصفير السجلات.',
+    });
+    return;
+  }
+  wipeAllDemoData(db);
+  logAudit(req.user!.email, 'WIPE_ALL_DEMO_DATA', 'Wiped all demo/seed records preserving owner/admin & feature gates');
+  res.json({ ok: true, message: 'تم مسح جميع البيانات التجريبية وتصفير السجلات بنجاح.' });
+});
+
+app.post('/api/admin/restore-demo-data', requireRole('owner', 'admin'), (req: AuthenticatedRequest, res) => {
+  restoreAllDemoData(db);
+  logAudit(req.user!.email, 'RESTORE_DEMO_DATA', 'Restored full Egyptian demo dataset');
+  res.json({ ok: true, message: 'تمت استعادة البيانات الافتراضية الكاملة بنجاح.' });
+});
+
 // ================= ADMIN CRUD =================
 app.put('/api/admin/facility', requireRole('owner', 'admin'), (req: AuthenticatedRequest, res) => {
   const current = db.prepare('SELECT * FROM facility_config LIMIT 1').get() as Record<string, unknown>;
@@ -716,48 +878,55 @@ app.delete('/api/admin/specialties/:id', requireRole('owner', 'admin'), (req, re
   res.json({ ok: true });
 });
 
-// Doctors + Replace Doctor
-app.post(
-  '/api/admin/doctors',
-  requireRole('owner', 'admin'),
-  requireFeature(db, 'clinics_consultations'),
-  (req, res) => {
-    const activeCount = (db.prepare('SELECT COUNT(*) as c FROM doctors WHERE is_active = 1').get() as { c: number }).c;
-    if (!isFeatureEnabled(db, 'multi_doctor') && activeCount >= 1) {
-      res.status(403).json({
-        error: 'MODULE_LOCKED',
-        feature: 'multi_doctor',
-        message: 'ميزة تعدد الأطباء مقفولة حالياً. يمكنك تبديل الطبيب الحالي أو فتح الميزة من قفل المالك.',
-      });
-      return;
-    }
-    const b = req.body || {};
-    const id = `doc-${crypto.randomUUID().slice(0, 6)}`;
-    db.prepare(`
-      INSERT INTO doctors (
-        id, name_ar, title_ar, specialty_id, branch_id, sector,
-        consultation_price, followup_price, slot_duration_minutes,
-        work_start, work_end, work_days, bio_ar, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-    `).run(
-      id,
-      String(b.nameAr || 'د. طبيب جديد'),
-      String(b.titleAr || 'أخصائي'),
-      String(b.specialtyId || 'spec-internal'),
-      String(b.branchId || 'br-maadi'),
-      b.sector === 'vet' ? 'vet' : 'human',
-      Number(b.consultationPrice ?? 350),
-      Number(b.followupPrice ?? 120),
-      Number(b.slotDurationMinutes ?? 20),
-      String(b.workStart || '10:00'),
-      String(b.workEnd || '22:00'),
-      String(b.workDays || 'السبت - الخميس'),
-      String(b.bioAr || '')
-    );
-    const row = db.prepare('SELECT * FROM doctors WHERE id = ?').get(id) as Record<string, unknown>;
-    res.status(201).json({ doctor: mapDoctor(row) });
+// Doctors + Replace Doctor (with rankAr)
+app.post('/api/admin/doctors', requireRole('owner', 'admin'), (req, res) => {
+  const b = req.body || {};
+  const isVet = b.sector === 'vet';
+  if (isVet && !isFeatureEnabled(db, 'veterinary_clinic')) {
+    res.status(403).json({ error: 'MODULE_LOCKED', feature: 'veterinary_clinic', message: 'القطاع البيطري مقفول حالياً.' });
+    return;
   }
-);
+  if (!isVet && (!isFeatureEnabled(db, 'human_medicine') || !isFeatureEnabled(db, 'clinics_consultations'))) {
+    res.status(403).json({ error: 'MODULE_LOCKED', feature: 'clinics_consultations', message: 'العيادات البشرية مقفولة حالياً.' });
+    return;
+  }
+
+  const activeCount = (db.prepare('SELECT COUNT(*) as c FROM doctors WHERE is_active = 1').get() as { c: number }).c;
+  if (!isFeatureEnabled(db, 'multi_doctor') && activeCount >= 1) {
+    res.status(403).json({
+      error: 'MODULE_LOCKED',
+      feature: 'multi_doctor',
+      message: 'ميزة تعدد الأطباء مقفولة حالياً. يمكنك تبديل الطبيب الحالي أو فتح الميزة من قفل المالك.',
+    });
+    return;
+  }
+
+  const id = `doc-${crypto.randomUUID().slice(0, 6)}`;
+  db.prepare(`
+    INSERT INTO doctors (
+      id, name_ar, title_ar, rank_ar, specialty_id, branch_id, sector,
+      consultation_price, followup_price, slot_duration_minutes,
+      work_start, work_end, work_days, bio_ar, is_active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `).run(
+    id,
+    String(b.nameAr || 'د. طبيب جديد'),
+    String(b.titleAr || b.rankAr || 'أخصائي'),
+    String(b.rankAr || 'أخصائي'),
+    String(b.specialtyId || 'spec-internal'),
+    String(b.branchId || 'br-maadi'),
+    isVet ? 'vet' : 'human',
+    Number(b.consultationPrice ?? 350),
+    Number(b.followupPrice ?? 120),
+    Number(b.slotDurationMinutes ?? 20),
+    String(b.workStart || '10:00'),
+    String(b.workEnd || '22:00'),
+    String(b.workDays || 'السبت - الخميس'),
+    String(b.bioAr || '')
+  );
+  const row = db.prepare('SELECT * FROM doctors WHERE id = ?').get(id) as Record<string, unknown>;
+  res.status(201).json({ doctor: mapDoctor(row) });
+});
 
 app.put('/api/admin/doctors/:id', requireRole('owner', 'admin'), (req, res) => {
   const cur = db.prepare('SELECT * FROM doctors WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
@@ -768,13 +937,14 @@ app.put('/api/admin/doctors/:id', requireRole('owner', 'admin'), (req, res) => {
   const b = req.body || {};
   db.prepare(`
     UPDATE doctors SET
-      name_ar = ?, title_ar = ?, specialty_id = ?, branch_id = ?, sector = ?,
+      name_ar = ?, title_ar = ?, rank_ar = ?, specialty_id = ?, branch_id = ?, sector = ?,
       consultation_price = ?, followup_price = ?, slot_duration_minutes = ?,
       work_start = ?, work_end = ?, work_days = ?, bio_ar = ?, is_active = ?
     WHERE id = ?
   `).run(
     String(b.nameAr ?? cur.name_ar),
     String(b.titleAr ?? cur.title_ar),
+    String(b.rankAr ?? cur.rank_ar ?? 'استشاري'),
     String(b.specialtyId ?? cur.specialty_id),
     String(b.branchId ?? cur.branch_id),
     b.sector ?? cur.sector,
@@ -805,13 +975,14 @@ app.post('/api/admin/doctors/:id/replace', requireRole('owner', 'admin'), (req: 
   }
   const oldName = String(cur.name_ar);
   const newTitleAr = String(req.body?.newTitleAr ?? cur.title_ar);
+  const newRankAr = String(req.body?.newRankAr ?? cur.rank_ar ?? 'استشاري');
   const consultationPrice = Number(req.body?.consultationPrice ?? cur.consultation_price);
   const followupPrice = Number(req.body?.followupPrice ?? cur.followup_price);
   const bioAr = String(req.body?.bioAr ?? cur.bio_ar);
 
   db.prepare(
-    'UPDATE doctors SET name_ar = ?, title_ar = ?, consultation_price = ?, followup_price = ?, bio_ar = ? WHERE id = ?'
-  ).run(newNameAr, newTitleAr, consultationPrice, followupPrice, bioAr, String(req.params.id));
+    'UPDATE doctors SET name_ar = ?, title_ar = ?, rank_ar = ?, consultation_price = ?, followup_price = ?, bio_ar = ? WHERE id = ?'
+  ).run(newNameAr, newTitleAr, newRankAr, consultationPrice, followupPrice, bioAr, String(req.params.id));
 
   logAudit(req.user!.email, 'REPLACE_DOCTOR', `Replaced ${oldName} -> ${newNameAr} (id=${String(req.params.id)})`);
   const row = db.prepare('SELECT * FROM doctors WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
@@ -823,7 +994,333 @@ app.delete('/api/admin/doctors/:id', requireRole('owner', 'admin'), (req, res) =
   res.json({ ok: true });
 });
 
-// Nursing & Technicians
+// Hospital Wing Services
+app.post(
+  '/api/admin/hospital-services',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'hospital_wing'),
+  (req, res) => {
+    const b = req.body || {};
+    const id = `hosp-${crypto.randomUUID().slice(0, 6)}`;
+    db.prepare(`
+      INSERT INTO hospital_services (id, name_ar, wing_category, unit_id, unit_name_ar, price_egp, duration_minutes, notes_ar, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      id,
+      String(b.nameAr || 'خدمة مستشفى جديدة'),
+      String(b.wingCategory || 'الأقسام الداخلية'),
+      String(b.unitId || 'hosp-room-101'),
+      String(b.unitNameAr || 'القسم الداخلي'),
+      Number(b.priceEgp ?? 1200),
+      Number(b.durationMinutes ?? 60),
+      String(b.notesAr || '')
+    );
+    const row = db.prepare('SELECT * FROM hospital_services WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ hospitalService: mapHospitalService(row) });
+  }
+);
+
+app.put(
+  '/api/admin/hospital-services/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'hospital_wing'),
+  (req, res) => {
+    const cur = db.prepare('SELECT * FROM hospital_services WHERE id = ?').get(String(req.params.id)) as
+      | Record<string, unknown>
+      | undefined;
+    if (!cur) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'الخدمة غير موجودة.' });
+      return;
+    }
+    const b = req.body || {};
+    db.prepare(`
+      UPDATE hospital_services SET name_ar = ?, wing_category = ?, unit_id = ?, unit_name_ar = ?, price_egp = ?, duration_minutes = ?, notes_ar = ?, is_active = ?
+      WHERE id = ?
+    `).run(
+      String(b.nameAr ?? cur.name_ar),
+      String(b.wingCategory ?? cur.wing_category),
+      String(b.unitId ?? cur.unit_id),
+      String(b.unitNameAr ?? cur.unit_name_ar),
+      Number(b.priceEgp ?? cur.price_egp),
+      Number(b.durationMinutes ?? cur.duration_minutes),
+      String(b.notesAr ?? cur.notes_ar),
+      b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
+      String(req.params.id)
+    );
+    const row = db.prepare('SELECT * FROM hospital_services WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    res.json({ hospitalService: mapHospitalService(row) });
+  }
+);
+
+app.delete(
+  '/api/admin/hospital-services/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'hospital_wing'),
+  (req, res) => {
+    db.prepare('DELETE FROM hospital_services WHERE id = ?').run(String(req.params.id));
+    res.json({ ok: true });
+  }
+);
+
+// Pharmacy Division
+app.post(
+  '/api/admin/pharmacy',
+  requireRole('owner', 'admin', 'staff'),
+  requireFeature(db, 'pharmacy_division'),
+  (req, res) => {
+    const b = req.body || {};
+    const id = `ph-${crypto.randomUUID().slice(0, 6)}`;
+    db.prepare(`
+      INSERT INTO pharmacy_items (id, code, name_ar, category, stock_qty, price_egp, requires_prescription, expiry_date, notes_ar, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      id,
+      String(b.code || `MED-${Math.floor(100 + Math.random() * 899)}`),
+      String(b.nameAr || 'صنف دوائي جديد'),
+      String(b.category || 'أدوية'),
+      Number(b.stockQty ?? 20),
+      Number(b.priceEgp ?? 100),
+      b.requiresPrescription ? 1 : 0,
+      String(b.expiryDate || '2027-12-31'),
+      String(b.notesAr || '')
+    );
+    const row = db.prepare('SELECT * FROM pharmacy_items WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ pharmacyItem: mapPharmacyItem(row) });
+  }
+);
+
+app.put(
+  '/api/admin/pharmacy/:id',
+  requireRole('owner', 'admin', 'staff'),
+  requireFeature(db, 'pharmacy_division'),
+  (req, res) => {
+    const cur = db.prepare('SELECT * FROM pharmacy_items WHERE id = ?').get(String(req.params.id)) as
+      | Record<string, unknown>
+      | undefined;
+    if (!cur) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'الصنف الدوائي غير موجود.' });
+      return;
+    }
+    const b = req.body || {};
+    db.prepare(`
+      UPDATE pharmacy_items SET code = ?, name_ar = ?, category = ?, stock_qty = ?, price_egp = ?, requires_prescription = ?, expiry_date = ?, notes_ar = ?, is_active = ?
+      WHERE id = ?
+    `).run(
+      String(b.code ?? cur.code),
+      String(b.nameAr ?? cur.name_ar),
+      String(b.category ?? cur.category),
+      Number(b.stockQty ?? cur.stock_qty),
+      Number(b.priceEgp ?? cur.price_egp),
+      b.requiresPrescription !== undefined ? (b.requiresPrescription ? 1 : 0) : Number(cur.requires_prescription),
+      String(b.expiryDate ?? cur.expiry_date),
+      String(b.notesAr ?? cur.notes_ar),
+      b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
+      String(req.params.id)
+    );
+    const row = db.prepare('SELECT * FROM pharmacy_items WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    res.json({ pharmacyItem: mapPharmacyItem(row) });
+  }
+);
+
+app.post(
+  '/api/pharmacy/:id/dispense',
+  requireRole('owner', 'admin', 'staff'),
+  requireFeature(db, 'pharmacy_division'),
+  (req, res) => {
+    const qty = Math.max(1, Number(req.body?.quantity || 1));
+    const cur = db.prepare('SELECT stock_qty FROM pharmacy_items WHERE id = ?').get(String(req.params.id)) as
+      | { stock_qty: number }
+      | undefined;
+    if (!cur) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'الصنف غير موجود.' });
+      return;
+    }
+    if (cur.stock_qty < qty) {
+      res.status(400).json({ error: 'OUT_OF_STOCK', message: 'الكمية المتاحة بالمخزن لا تكفي.' });
+      return;
+    }
+    db.prepare('UPDATE pharmacy_items SET stock_qty = stock_qty - ? WHERE id = ?').run(qty, String(req.params.id));
+    const row = db.prepare('SELECT * FROM pharmacy_items WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    res.json({ pharmacyItem: mapPharmacyItem(row) });
+  }
+);
+
+app.delete(
+  '/api/admin/pharmacy/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'pharmacy_division'),
+  (req, res) => {
+    db.prepare('DELETE FROM pharmacy_items WHERE id = ?').run(String(req.params.id));
+    res.json({ ok: true });
+  }
+);
+
+// Staff & HR (Complete Employee + Nurse + Guard Registration with 14-digit National ID & 30 Jobs)
+app.get('/api/admin/staff', requireRole('owner', 'admin', 'staff'), (_req, res) => {
+  const rows = db.prepare('SELECT * FROM staff_members ORDER BY created_at DESC').all() as Array<
+    Record<string, unknown>
+  >;
+  res.json({ staffMembers: rows.map(mapStaffMember) });
+});
+
+app.post('/api/admin/staff', requireRole('owner', 'admin'), (req: AuthenticatedRequest, res) => {
+  const b = req.body || {};
+  const fullName = String(b.fullName || '').trim();
+  const nidCheck = normalizeNationalId(String(b.nationalId || ''));
+  const phoneCheck = normalizeEgyptPhone(String(b.phone || ''));
+  const division = String(b.division || 'admin');
+
+  if (division === 'security' && !isFeatureEnabled(db, 'security_gates')) {
+    res.status(403).json({ error: 'MODULE_LOCKED', feature: 'security_gates', message: 'قسم الأمن مقفول حالياً.' });
+    return;
+  }
+  if (division === 'nursing' && !isFeatureEnabled(db, 'nursing_staff') && !isFeatureEnabled(db, 'staff_hr')) {
+    res.status(403).json({ error: 'MODULE_LOCKED', feature: 'nursing_staff', message: 'قسم التمريض مقفول حالياً.' });
+    return;
+  }
+
+  if (fullName.length < 2) {
+    res.status(400).json({ error: 'INVALID_NAME', message: 'يرجى إدخال الاسم الكامل للموظف / الممرض.' });
+    return;
+  }
+  if (!nidCheck.valid) {
+    res.status(400).json({
+      error: 'INVALID_NATIONAL_ID',
+      message: 'رقم البطاقة الشخصية (الرقم القومي) إلزامي ويجب أن يتكون من 14 رقماً صحيحاً.',
+    });
+    return;
+  }
+  if (!phoneCheck.valid) {
+    res.status(400).json({ error: 'INVALID_EGYPT_PHONE', message: 'يرجى إدخال رقم هاتف مصري صحيح (010/011/012/015).' });
+    return;
+  }
+
+  const id = `stf-${crypto.randomUUID().slice(0, 7)}`;
+  const nowIso = new Date().toISOString();
+  const loginEmail = String(b.loginEmail || '').trim().toLowerCase();
+
+  if (loginEmail && String(b.loginPassword || '').length >= 6) {
+    const existing = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(loginEmail);
+    if (!existing) {
+      db.prepare(
+        'INSERT INTO users (id, full_name, email, phone, role, password_hash, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run(
+        `usr-${crypto.randomUUID().slice(0, 8)}`,
+        fullName,
+        loginEmail,
+        phoneCheck.local,
+        'staff',
+        hashPassword(String(b.loginPassword)),
+        b.isActive !== false ? 1 : 0,
+        nowIso
+      );
+    }
+  }
+
+  db.prepare(`
+    INSERT INTO staff_members (
+      id, full_name, national_id, job_title, division, department_or_gate,
+      branch_id, phone, shift_hours, is_active, login_email, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    fullName,
+    nidCheck.clean,
+    String(b.jobTitle || 'موظف استقبال'),
+    division,
+    String(b.departmentOrGate || 'العيادات الخارجية'),
+    String(b.branchId || 'br-maadi'),
+    phoneCheck.local,
+    String(b.shiftHours || 'صباحي 09:00 - 17:00'),
+    b.isActive !== false ? 1 : 0,
+    loginEmail,
+    nowIso
+  );
+
+  logAudit(req.user!.email, 'CREATE_STAFF', `Added ${fullName} (${String(b.jobTitle)})`);
+  const row = db.prepare('SELECT * FROM staff_members WHERE id = ?').get(id) as Record<string, unknown>;
+  res.status(201).json({ staffMember: mapStaffMember(row) });
+});
+
+app.put('/api/admin/staff/:id', requireRole('owner', 'admin'), (req, res) => {
+  const cur = db.prepare('SELECT * FROM staff_members WHERE id = ?').get(String(req.params.id)) as
+    | Record<string, unknown>
+    | undefined;
+  if (!cur) {
+    res.status(404).json({ error: 'NOT_FOUND', message: 'الموظف غير موجود.' });
+    return;
+  }
+  const b = req.body || {};
+  const nidCheck = normalizeNationalId(String(b.nationalId ?? cur.national_id));
+  const phoneCheck = normalizeEgyptPhone(String(b.phone ?? cur.phone));
+  if (!nidCheck.valid) {
+    res.status(400).json({ error: 'INVALID_NATIONAL_ID', message: 'رقم البطاقة الشخصية يجب أن يكون 14 رقماً.' });
+    return;
+  }
+  if (!phoneCheck.valid) {
+    res.status(400).json({ error: 'INVALID_EGYPT_PHONE', message: 'رقم الهاتف المصري غير صحيح.' });
+    return;
+  }
+  db.prepare(`
+    UPDATE staff_members SET
+      full_name = ?, national_id = ?, job_title = ?, division = ?, department_or_gate = ?,
+      branch_id = ?, phone = ?, shift_hours = ?, is_active = ?, login_email = ?
+    WHERE id = ?
+  `).run(
+    String(b.fullName ?? cur.full_name).trim(),
+    nidCheck.clean,
+    String(b.jobTitle ?? cur.job_title),
+    String(b.division ?? cur.division),
+    String(b.departmentOrGate ?? cur.department_or_gate),
+    String(b.branchId ?? cur.branch_id),
+    phoneCheck.local,
+    String(b.shiftHours ?? cur.shift_hours),
+    b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
+    String(b.loginEmail ?? cur.login_email),
+    String(req.params.id)
+  );
+  const row = db.prepare('SELECT * FROM staff_members WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+  res.json({ staffMember: mapStaffMember(row) });
+});
+
+app.delete('/api/admin/staff/:id', requireRole('owner', 'admin'), (req, res) => {
+  db.prepare('DELETE FROM staff_members WHERE id = ?').run(String(req.params.id));
+  res.json({ ok: true });
+});
+
+// Security & Gates Logs
+app.get('/api/security/logs', requireFeature(db, 'security_gates'), (_req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM security_gate_logs ORDER BY created_at DESC')
+    .all() as Array<Record<string, unknown>>;
+  res.json({ securityLogs: rows.map(mapSecurityLog) });
+});
+
+app.post('/api/security/logs', requireRole('owner', 'admin', 'staff'), requireFeature(db, 'security_gates'), (req, res) => {
+  const b = req.body || {};
+  const id = `sec-${crypto.randomUUID().slice(0, 6)}`;
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    'INSERT INTO security_gate_logs (id, gate_name, guard_name, visitor_or_plate, log_type, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    id,
+    String(b.gateName || 'البوابة الرئيسية (بوابة 1)'),
+    String(b.guardName || 'فرد الأمن المناوب'),
+    String(b.visitorOrPlate || ''),
+    String(b.logType || 'دخول'),
+    String(b.notes || ''),
+    nowIso
+  );
+  const row = db.prepare('SELECT * FROM security_gate_logs WHERE id = ?').get(id) as Record<string, unknown>;
+  res.status(201).json({ securityLog: mapSecurityLog(row) });
+});
+
+app.delete('/api/security/logs/:id', requireRole('owner', 'admin'), requireFeature(db, 'security_gates'), (req, res) => {
+  db.prepare('DELETE FROM security_gate_logs WHERE id = ?').run(String(req.params.id));
+  res.json({ ok: true });
+});
+
+// Nursing & Technicians (legacy compatibility + synced view)
 app.post('/api/admin/nursing', requireRole('owner', 'admin'), requireFeature(db, 'nursing_staff'), (req, res) => {
   const b = req.body || {};
   const id = `nur-${crypto.randomUUID().slice(0, 6)}`;
@@ -873,175 +1370,220 @@ app.delete('/api/admin/nursing/:id', requireRole('owner', 'admin'), requireFeatu
 });
 
 // Lab Tests
-app.post('/api/admin/lab-tests', requireRole('owner', 'admin'), requireFeature(db, 'medical_lab'), (req, res) => {
-  const b = req.body || {};
-  const id = `lab-${crypto.randomUUID().slice(0, 6)}`;
-  db.prepare(`
-    INSERT INTO lab_tests (
-      id, code, name_ar, category, price_egp, duration_minutes,
-      sample_type, preparation_ar, turnaround_hours, is_package, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-  `).run(
-    id,
-    String(b.code || `LAB-${Math.floor(100 + Math.random() * 899)}`),
-    String(b.nameAr || 'تحليل طبي جديد'),
-    String(b.category || 'تحاليل دم ووظائف'),
-    Number(b.priceEgp ?? 250),
-    Number(b.durationMinutes ?? 15),
-    String(b.sampleType || 'دم وريدي'),
-    String(b.preparationAr || 'لا يشترط الصيام'),
-    Number(b.turnaroundHours ?? 4),
-    b.isPackage ? 1 : 0
-  );
-  const row = db.prepare('SELECT * FROM lab_tests WHERE id = ?').get(id) as Record<string, unknown>;
-  res.status(201).json({ labTest: mapLab(row) });
-});
-
-app.put('/api/admin/lab-tests/:id', requireRole('owner', 'admin'), requireFeature(db, 'medical_lab'), (req, res) => {
-  const cur = db.prepare('SELECT * FROM lab_tests WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
-  if (!cur) {
-    res.status(404).json({ error: 'NOT_FOUND', message: 'التحليل غير موجود.' });
-    return;
+app.post(
+  '/api/admin/lab-tests',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'medical_lab'),
+  (req, res) => {
+    const b = req.body || {};
+    const id = `lab-${crypto.randomUUID().slice(0, 6)}`;
+    db.prepare(`
+      INSERT INTO lab_tests (
+        id, code, name_ar, category, price_egp, duration_minutes,
+        sample_type, preparation_ar, turnaround_hours, is_package, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      id,
+      String(b.code || `LAB-${Math.floor(100 + Math.random() * 899)}`),
+      String(b.nameAr || 'تحليل طبي جديد'),
+      String(b.category || 'تحاليل دم ووظائف'),
+      Number(b.priceEgp ?? 250),
+      Number(b.durationMinutes ?? 15),
+      String(b.sampleType || 'دم وريدي'),
+      String(b.preparationAr || 'لا يشترط الصيام'),
+      Number(b.turnaroundHours ?? 4),
+      b.isPackage ? 1 : 0
+    );
+    const row = db.prepare('SELECT * FROM lab_tests WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ labTest: mapLab(row) });
   }
-  const b = req.body || {};
-  db.prepare(`
-    UPDATE lab_tests SET
-      code = ?, name_ar = ?, category = ?, price_egp = ?, duration_minutes = ?,
-      sample_type = ?, preparation_ar = ?, turnaround_hours = ?, is_package = ?, is_active = ?
-    WHERE id = ?
-  `).run(
-    String(b.code ?? cur.code),
-    String(b.nameAr ?? cur.name_ar),
-    String(b.category ?? cur.category),
-    Number(b.priceEgp ?? cur.price_egp),
-    Number(b.durationMinutes ?? cur.duration_minutes),
-    String(b.sampleType ?? cur.sample_type),
-    String(b.preparationAr ?? cur.preparation_ar),
-    Number(b.turnaroundHours ?? cur.turnaround_hours),
-    b.isPackage !== undefined ? (b.isPackage ? 1 : 0) : Number(cur.is_package),
-    b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
-    String(req.params.id)
-  );
-  const row = db.prepare('SELECT * FROM lab_tests WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
-  res.json({ labTest: mapLab(row) });
-});
+);
 
-app.delete('/api/admin/lab-tests/:id', requireRole('owner', 'admin'), requireFeature(db, 'medical_lab'), (req, res) => {
-  db.prepare('DELETE FROM lab_tests WHERE id = ?').run(String(req.params.id));
-  res.json({ ok: true });
-});
+app.put(
+  '/api/admin/lab-tests/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'medical_lab'),
+  (req, res) => {
+    const cur = db.prepare('SELECT * FROM lab_tests WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
+    if (!cur) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'التحليل غير موجود.' });
+      return;
+    }
+    const b = req.body || {};
+    db.prepare(`
+      UPDATE lab_tests SET
+        code = ?, name_ar = ?, category = ?, price_egp = ?, duration_minutes = ?,
+        sample_type = ?, preparation_ar = ?, turnaround_hours = ?, is_package = ?, is_active = ?
+      WHERE id = ?
+    `).run(
+      String(b.code ?? cur.code),
+      String(b.nameAr ?? cur.name_ar),
+      String(b.category ?? cur.category),
+      Number(b.priceEgp ?? cur.price_egp),
+      Number(b.durationMinutes ?? cur.duration_minutes),
+      String(b.sampleType ?? cur.sample_type),
+      String(b.preparationAr ?? cur.preparation_ar),
+      Number(b.turnaroundHours ?? cur.turnaround_hours),
+      b.isPackage !== undefined ? (b.isPackage ? 1 : 0) : Number(cur.is_package),
+      b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
+      String(req.params.id)
+    );
+    const row = db.prepare('SELECT * FROM lab_tests WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    res.json({ labTest: mapLab(row) });
+  }
+);
+
+app.delete(
+  '/api/admin/lab-tests/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'medical_lab'),
+  (req, res) => {
+    db.prepare('DELETE FROM lab_tests WHERE id = ?').run(String(req.params.id));
+    res.json({ ok: true });
+  }
+);
 
 // Radiology Exams
-app.post('/api/admin/radiology', requireRole('owner', 'admin'), requireFeature(db, 'radiology_imaging'), (req, res) => {
-  const b = req.body || {};
-  const id = `rad-${crypto.randomUUID().slice(0, 6)}`;
-  db.prepare(`
-    INSERT INTO radiology_exams (
-      id, code, name_ar, tier, device_id, device_name_ar,
-      price_egp, duration_minutes, requires_contrast, preparation_ar, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-  `).run(
-    id,
-    String(b.code || `RAD-${Math.floor(100 + Math.random() * 899)}`),
-    String(b.nameAr || 'فحص أشعة جديد'),
-    String(b.tier || 'أشعة عادية X-Ray'),
-    String(b.deviceId || 'dev-xray-1'),
-    String(b.deviceNameAr || 'جهاز الأشعة الرقمية DR-1'),
-    Number(b.priceEgp ?? 450),
-    Number(b.durationMinutes ?? 20),
-    b.requiresContrast ? 1 : 0,
-    String(b.preparationAr || 'لا توجد تحضيرات خاصة')
-  );
-  const row = db.prepare('SELECT * FROM radiology_exams WHERE id = ?').get(id) as Record<string, unknown>;
-  res.status(201).json({ radiologyExam: mapRadiology(row) });
-});
-
-app.put('/api/admin/radiology/:id', requireRole('owner', 'admin'), requireFeature(db, 'radiology_imaging'), (req, res) => {
-  const cur = db.prepare('SELECT * FROM radiology_exams WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
-  if (!cur) {
-    res.status(404).json({ error: 'NOT_FOUND', message: 'فحص الأشعة غير موجود.' });
-    return;
+app.post(
+  '/api/admin/radiology',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'radiology_imaging'),
+  (req, res) => {
+    const b = req.body || {};
+    const id = `rad-${crypto.randomUUID().slice(0, 6)}`;
+    db.prepare(`
+      INSERT INTO radiology_exams (
+        id, code, name_ar, tier, device_id, device_name_ar,
+        price_egp, duration_minutes, requires_contrast, preparation_ar, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      id,
+      String(b.code || `RAD-${Math.floor(100 + Math.random() * 899)}`),
+      String(b.nameAr || 'فحص أشعة جديد'),
+      String(b.tier || 'أشعة عادية X-Ray'),
+      String(b.deviceId || 'dev-xray-1'),
+      String(b.deviceNameAr || 'جهاز الأشعة الرقمية DR-1'),
+      Number(b.priceEgp ?? 450),
+      Number(b.durationMinutes ?? 20),
+      b.requiresContrast ? 1 : 0,
+      String(b.preparationAr || 'لا توجد تحضيرات خاصة')
+    );
+    const row = db.prepare('SELECT * FROM radiology_exams WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ radiologyExam: mapRadiology(row) });
   }
-  const b = req.body || {};
-  db.prepare(`
-    UPDATE radiology_exams SET
-      code = ?, name_ar = ?, tier = ?, device_id = ?, device_name_ar = ?,
-      price_egp = ?, duration_minutes = ?, requires_contrast = ?, preparation_ar = ?, is_active = ?
-    WHERE id = ?
-  `).run(
-    String(b.code ?? cur.code),
-    String(b.nameAr ?? cur.name_ar),
-    String(b.tier ?? cur.tier),
-    String(b.deviceId ?? cur.device_id),
-    String(b.deviceNameAr ?? cur.device_name_ar),
-    Number(b.priceEgp ?? cur.price_egp),
-    Number(b.durationMinutes ?? cur.duration_minutes),
-    b.requiresContrast !== undefined ? (b.requiresContrast ? 1 : 0) : Number(cur.requires_contrast),
-    String(b.preparationAr ?? cur.preparation_ar),
-    b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
-    String(req.params.id)
-  );
-  const row = db.prepare('SELECT * FROM radiology_exams WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
-  res.json({ radiologyExam: mapRadiology(row) });
-});
+);
 
-app.delete('/api/admin/radiology/:id', requireRole('owner', 'admin'), requireFeature(db, 'radiology_imaging'), (req, res) => {
-  db.prepare('DELETE FROM radiology_exams WHERE id = ?').run(String(req.params.id));
-  res.json({ ok: true });
-});
+app.put(
+  '/api/admin/radiology/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'radiology_imaging'),
+  (req, res) => {
+    const cur = db.prepare('SELECT * FROM radiology_exams WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
+    if (!cur) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'فحص الأشعة غير موجود.' });
+      return;
+    }
+    const b = req.body || {};
+    db.prepare(`
+      UPDATE radiology_exams SET
+        code = ?, name_ar = ?, tier = ?, device_id = ?, device_name_ar = ?,
+        price_egp = ?, duration_minutes = ?, requires_contrast = ?, preparation_ar = ?, is_active = ?
+      WHERE id = ?
+    `).run(
+      String(b.code ?? cur.code),
+      String(b.nameAr ?? cur.name_ar),
+      String(b.tier ?? cur.tier),
+      String(b.deviceId ?? cur.device_id),
+      String(b.deviceNameAr ?? cur.device_name_ar),
+      Number(b.priceEgp ?? cur.price_egp),
+      Number(b.durationMinutes ?? cur.duration_minutes),
+      b.requiresContrast !== undefined ? (b.requiresContrast ? 1 : 0) : Number(cur.requires_contrast),
+      String(b.preparationAr ?? cur.preparation_ar),
+      b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
+      String(req.params.id)
+    );
+    const row = db.prepare('SELECT * FROM radiology_exams WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    res.json({ radiologyExam: mapRadiology(row) });
+  }
+);
+
+app.delete(
+  '/api/admin/radiology/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'radiology_imaging'),
+  (req, res) => {
+    db.prepare('DELETE FROM radiology_exams WHERE id = ?').run(String(req.params.id));
+    res.json({ ok: true });
+  }
+);
 
 // Dialysis & Specialized Care
-app.post('/api/admin/dialysis', requireRole('owner', 'admin'), requireFeature(db, 'dialysis_specialized'), (req, res) => {
-  const b = req.body || {};
-  const id = `dia-${crypto.randomUUID().slice(0, 6)}`;
-  db.prepare(`
-    INSERT INTO dialysis_services (
-      id, name_ar, unit_id, unit_name_ar, category, price_egp, duration_minutes, notes_ar, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-  `).run(
-    id,
-    String(b.nameAr || 'خدمة غسيل / رعاية متخصصة'),
-    String(b.unitId || 'dial-chair-1'),
-    String(b.unitNameAr || 'وحدة الغسيل — سرير 1'),
-    String(b.category || 'غسيل كلوي'),
-    Number(b.priceEgp ?? 1100),
-    Number(b.durationMinutes ?? 240),
-    String(b.notesAr || '')
-  );
-  const row = db.prepare('SELECT * FROM dialysis_services WHERE id = ?').get(id) as Record<string, unknown>;
-  res.status(201).json({ dialysisService: mapDialysis(row) });
-});
-
-app.put('/api/admin/dialysis/:id', requireRole('owner', 'admin'), requireFeature(db, 'dialysis_specialized'), (req, res) => {
-  const cur = db.prepare('SELECT * FROM dialysis_services WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
-  if (!cur) {
-    res.status(404).json({ error: 'NOT_FOUND', message: 'الخدمة غير موجودة.' });
-    return;
+app.post(
+  '/api/admin/dialysis',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'dialysis_specialized'),
+  (req, res) => {
+    const b = req.body || {};
+    const id = `dia-${crypto.randomUUID().slice(0, 6)}`;
+    db.prepare(`
+      INSERT INTO dialysis_services (
+        id, name_ar, unit_id, unit_name_ar, category, price_egp, duration_minutes, notes_ar, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      id,
+      String(b.nameAr || 'خدمة غسيل / رعاية متخصصة'),
+      String(b.unitId || 'dial-chair-1'),
+      String(b.unitNameAr || 'وحدة الغسيل — سرير 1'),
+      String(b.category || 'غسيل كلوي'),
+      Number(b.priceEgp ?? 1100),
+      Number(b.durationMinutes ?? 240),
+      String(b.notesAr || '')
+    );
+    const row = db.prepare('SELECT * FROM dialysis_services WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ dialysisService: mapDialysis(row) });
   }
-  const b = req.body || {};
-  db.prepare(`
-    UPDATE dialysis_services SET
-      name_ar = ?, unit_id = ?, unit_name_ar = ?, category = ?, price_egp = ?, duration_minutes = ?, notes_ar = ?, is_active = ?
-    WHERE id = ?
-  `).run(
-    String(b.nameAr ?? cur.name_ar),
-    String(b.unitId ?? cur.unit_id),
-    String(b.unitNameAr ?? cur.unit_name_ar),
-    String(b.category ?? cur.category),
-    Number(b.priceEgp ?? cur.price_egp),
-    Number(b.durationMinutes ?? cur.duration_minutes),
-    String(b.notesAr ?? cur.notes_ar),
-    b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
-    String(req.params.id)
-  );
-  const row = db.prepare('SELECT * FROM dialysis_services WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
-  res.json({ dialysisService: mapDialysis(row) });
-});
+);
 
-app.delete('/api/admin/dialysis/:id', requireRole('owner', 'admin'), requireFeature(db, 'dialysis_specialized'), (req, res) => {
-  db.prepare('DELETE FROM dialysis_services WHERE id = ?').run(String(req.params.id));
-  res.json({ ok: true });
-});
+app.put(
+  '/api/admin/dialysis/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'dialysis_specialized'),
+  (req, res) => {
+    const cur = db.prepare('SELECT * FROM dialysis_services WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
+    if (!cur) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'الخدمة غير موجودة.' });
+      return;
+    }
+    const b = req.body || {};
+    db.prepare(`
+      UPDATE dialysis_services SET
+        name_ar = ?, unit_id = ?, unit_name_ar = ?, category = ?, price_egp = ?, duration_minutes = ?, notes_ar = ?, is_active = ?
+      WHERE id = ?
+    `).run(
+      String(b.nameAr ?? cur.name_ar),
+      String(b.unitId ?? cur.unit_id),
+      String(b.unitNameAr ?? cur.unit_name_ar),
+      String(b.category ?? cur.category),
+      Number(b.priceEgp ?? cur.price_egp),
+      Number(b.durationMinutes ?? cur.duration_minutes),
+      String(b.notesAr ?? cur.notes_ar),
+      b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(cur.is_active),
+      String(req.params.id)
+    );
+    const row = db.prepare('SELECT * FROM dialysis_services WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    res.json({ dialysisService: mapDialysis(row) });
+  }
+);
+
+app.delete(
+  '/api/admin/dialysis/:id',
+  requireRole('owner', 'admin'),
+  requireFeature(db, 'human_medicine', 'dialysis_specialized'),
+  (req, res) => {
+    db.prepare('DELETE FROM dialysis_services WHERE id = ?').run(String(req.params.id));
+    res.json({ ok: true });
+  }
+);
 
 // Veterinary Services
 app.post('/api/admin/vet-services', requireRole('owner', 'admin'), requireFeature(db, 'veterinary_clinic'), (req, res) => {
@@ -1138,7 +1680,6 @@ app.get('/api/bookings', requireAuth, (req: AuthenticatedRequest, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const branchId = typeof req.query.branchId === 'string' ? req.query.branchId : undefined;
 
-  // Patients only see their own bookings; staff/admin/owner see all
   const userId = req.user!.role === 'patient' ? req.user!.sub : undefined;
   const bookings = listBookingsWithItems(db, { userId, status, branchId });
   res.json({ bookings });
@@ -1195,5 +1736,5 @@ app.get(
 );
 
 app.listen(PORT, () => {
-  console.log(`MedicalPlus Pro API server running on http://localhost:${PORT}`);
+  console.log(`MedicalPlus Pro API server v1.1.0 running on http://localhost:${PORT}`);
 });

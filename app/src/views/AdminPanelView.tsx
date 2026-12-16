@@ -1,27 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   Building2,
   CalendarClock,
   CheckCircle2,
   Coins,
   Plus,
+  RotateCcw,
   Save,
   Stethoscope,
   Trash2,
-  UserCog,
   Users,
 } from 'lucide-react';
 import { api } from '../services/api';
-import { FACILITY_TYPE_LABELS } from '../services/seedData';
+import { DOCTOR_RANKS, FACILITY_TYPE_LABELS, getEffectiveFlags } from '../services/seedData';
 import type {
   Booking,
   BookingStatus,
   BootstrapData,
   Doctor,
+  DoctorRank,
   FacilityType,
   LabCategory,
-  NursingRole,
   RadiologyTier,
   UserAccount,
   UserRole,
@@ -37,18 +38,10 @@ type AdminSubTab =
   | 'facility'
   | 'specialties'
   | 'doctors'
-  | 'nursing'
   | 'pricing'
   | 'bookings'
-  | 'users';
-
-const NURSING_ROLES: NursingRole[] = [
-  'تمريض عيادات',
-  'سحب عينات معمل',
-  'فني أشعة',
-  'تمريض غسيل كلوي',
-  'تمريض عمليات',
-];
+  | 'users'
+  | 'wipe_reset';
 
 const LAB_CATS: LabCategory[] = [
   'تحاليل دم ووظائف',
@@ -94,6 +87,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [docForm, setDocForm] = useState({
     nameAr: '',
     titleAr: 'استشاري',
+    rankAr: 'استشاري' as DoctorRank,
     specialtyId: data.specialties[0]?.id || 'spec-internal',
     branchId: data.branches[0]?.id || 'br-maadi',
     consultationPrice: 400,
@@ -104,21 +98,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [replaceTarget, setReplaceTarget] = useState<Doctor | null>(null);
   const [replaceName, setReplaceName] = useState('');
   const [replaceTitle, setReplaceTitle] = useState('');
+  const [replaceRank, setReplaceRank] = useState<DoctorRank>('استشاري');
   const [replaceConsult, setReplaceConsult] = useState(400);
   const [replaceFollow, setReplaceFollow] = useState(150);
 
-  // Nursing state
-  const [nurseForm, setNurseForm] = useState({
-    nameAr: '',
-    roleTitle: 'تمريض عيادات' as NursingRole,
-    departmentName: 'العيادات الخارجية',
-    branchId: data.branches[0]?.id || 'br-maadi',
-    phone: '01022334466',
-    shiftHours: 'صباحي 09:00 - 17:00',
-  });
-
   // Pricing sub-tabs
-  const [priceTab, setPriceTab] = useState<'doctors' | 'lab' | 'radiology' | 'dialysis' | 'vet'>('doctors');
+  const [priceTab, setPriceTab] = useState<'doctors' | 'hospital' | 'lab' | 'radiology' | 'dialysis' | 'vet'>('doctors');
   const [newLab, setNewLab] = useState({
     code: '',
     nameAr: '',
@@ -153,6 +138,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     priceEgp: 300,
     durationMinutes: 30,
   });
+  const [newHosp, setNewHosp] = useState({
+    nameAr: '',
+    wingCategory: 'الأقسام الداخلية' as const,
+    unitId: 'hosp-room-101',
+    unitNameAr: 'القسم الداخلي — غرفة 101',
+    priceEgp: 1800,
+    durationMinutes: 60,
+  });
 
   // Bookings & Users
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -164,6 +157,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     role: 'staff' as UserRole,
     password: '',
   });
+
+  // Double-confirmation Wipe state
+  const [wipeStep, setWipeStep] = useState<0 | 1>(0);
+  const [wipeConfirmText, setWipeConfirmText] = useState('');
 
   useEffect(() => {
     setFacForm(data.facility);
@@ -200,16 +197,16 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   }
 
   const isAdminOrOwner = user.role === 'owner' || user.role === 'admin';
-  const flags = data.featureFlags;
+  const eff = getEffectiveFlags(data.featureFlags);
 
   const tabs: Array<{ id: AdminSubTab; label: string; icon: React.ReactNode; show: boolean }> = [
     { id: 'facility', label: 'المنشأة والفروع', icon: <Building2 className="w-4 h-4" />, show: isAdminOrOwner },
-    { id: 'specialties', label: 'التخصصات والأقسام', icon: <Stethoscope className="w-4 h-4" />, show: isAdminOrOwner },
-    { id: 'doctors', label: 'الأطباء والتبديل', icon: <Users className="w-4 h-4" />, show: isAdminOrOwner && flags.clinics_consultations },
-    { id: 'nursing', label: 'التمريض والفنيون', icon: <UserCog className="w-4 h-4" />, show: isAdminOrOwner && flags.nursing_staff },
+    { id: 'specialties', label: 'التخصصات والأقسام', icon: <Stethoscope className="w-4 h-4" />, show: isAdminOrOwner && (eff.human || eff.vet) },
+    { id: 'doctors', label: 'الأطباء والدرجات والتبديل', icon: <Users className="w-4 h-4" />, show: isAdminOrOwner && eff.doctors },
     { id: 'pricing', label: 'إدارة الأسعار (EGP)', icon: <Coins className="w-4 h-4" />, show: isAdminOrOwner },
     { id: 'bookings', label: 'الحجوزات اليومية', icon: <CalendarClock className="w-4 h-4" />, show: true },
     { id: 'users', label: 'المستخدمون والصلاحيات', icon: <Users className="w-4 h-4" />, show: isAdminOrOwner },
+    { id: 'wipe_reset', label: 'تصفير البيانات (Wipe)', icon: <AlertTriangle className="w-4 h-4 text-rose-500" />, show: isAdminOrOwner },
   ];
 
   return (
@@ -361,7 +358,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </button>
           </form>
 
-          {/* Branches Management */}
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
             <h3 className="font-black text-base">إدارة الفروع ({data.branches.length})</h3>
             <div className="space-y-2">
@@ -397,7 +393,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               ))}
             </div>
 
-            {flags.multi_branch ? (
+            {eff.multiBranch && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -457,10 +453,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   <Plus className="w-4 h-4" /> إضافة فرع
                 </button>
               </form>
-            ) : (
-              <p className="text-xs text-amber-600 font-bold">
-                ميزة تعدد الفروع مقفولة حالياً من قفل المالك.
-              </p>
             )}
           </div>
         </div>
@@ -509,8 +501,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               onChange={(e) => setSpecSector(e.target.value as 'human' | 'vet')}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
             >
-              <option value="human">قطاع طبي بشري</option>
-              <option value="vet">قطاع بيطري</option>
+              {eff.human && <option value="human">قطاع طبي بشري</option>}
+              {eff.vet && <option value="vet">قطاع بيطري</option>}
             </select>
             <textarea
               rows={2}
@@ -519,16 +511,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               onChange={(e) => setSpecDesc(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-teal-600 text-white font-bold"
-            >
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 text-white font-bold">
               إضافة التخصص
             </button>
           </form>
 
           <div className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-            <h3 className="font-black text-base">قائمة التخصصات الحالية ({data.specialties.length})</h3>
+            <h3 className="font-black text-base">قائمة التخصصات المتاحة ({data.specialties.length})</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {data.specialties.map((sp) => (
                 <div
@@ -557,7 +546,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </div>
       )}
 
-      {/* 3. DOCTORS + REPLACE DEPARTED DOCTOR */}
+      {/* 3. DOCTORS + 10 RANKS + REPLACE */}
       {subTab === 'doctors' && (
         <div className="space-y-6">
           {replaceTarget && (
@@ -568,12 +557,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   await api.replaceDoctor(replaceTarget.id, {
                     newNameAr: replaceName,
                     newTitleAr: replaceTitle,
+                    newRankAr: replaceRank,
                     consultationPrice: replaceConsult,
                     followupPrice: replaceFollow,
                   });
                   setReplaceTarget(null);
                   await onRefresh();
-                  notify('تم تبديل الطبيب الراحل بالطبيب الجديد مع الحفاظ على سجل العيادة.');
+                  notify('تم تبديل الطبيب الراحل بالطبيب الجديد بنجاح.');
                 } catch (error) {
                   fail(error);
                 }
@@ -583,7 +573,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               <h3 className="font-black text-sm text-amber-800 dark:text-amber-300">
                 تبديل الطبيب الراحل ({replaceTarget.nameAr}) بطبيب جديد:
               </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
                 <input
                   required
                   placeholder="اسم الطبيب الجديد"
@@ -591,8 +581,17 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   onChange={(e) => setReplaceName(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-amber-300 bg-white dark:bg-slate-900"
                 />
+                <select
+                  value={replaceRank}
+                  onChange={(e) => setReplaceRank(e.target.value as DoctorRank)}
+                  className="px-3 py-2 rounded-xl border border-amber-300 bg-white dark:bg-slate-900 font-bold"
+                >
+                  {DOCTOR_RANKS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
                 <input
-                  placeholder="اللقب / الدرجة"
+                  placeholder="الوصف العلمي"
                   value={replaceTitle}
                   onChange={(e) => setReplaceTitle(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-amber-300 bg-white dark:bg-slate-900"
@@ -628,7 +627,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {flags.multi_doctor && (
+            {eff.multiDoctor && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -655,9 +654,18 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   onChange={(e) => setDocForm({ ...docForm, nameAr: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
+                <select
+                  value={docForm.rankAr}
+                  onChange={(e) => setDocForm({ ...docForm, rankAr: e.target.value as DoctorRank })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                >
+                  {DOCTOR_RANKS.map((r) => (
+                    <option key={r} value={r}>الدرجة: {r}</option>
+                  ))}
+                </select>
                 <input
                   required
-                  placeholder="اللقب العلمي"
+                  placeholder="اللقب والوصف العلمي"
                   value={docForm.titleAr}
                   onChange={(e) => setDocForm({ ...docForm, titleAr: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -668,9 +676,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
                 >
                   {data.specialties.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nameAr}
-                    </option>
+                    <option key={s.id} value={s.id}>{s.nameAr}</option>
                   ))}
                 </select>
                 <div className="grid grid-cols-2 gap-2">
@@ -694,12 +700,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   </div>
                 </div>
                 <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 text-white font-bold">
-                  إضافة الطبيب
+                  حفظ وإضافة الطبيب
                 </button>
               </form>
             )}
 
-            <div className={`${flags.multi_doctor ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-2.5`}>
+            <div className={`${eff.multiDoctor ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-2.5`}>
               {data.doctors.map((d) => {
                 const sp = data.specialties.find((s) => s.id === d.specialtyId);
                 return (
@@ -708,7 +714,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
                   >
                     <div>
-                      <div className="font-extrabold text-sm">{d.nameAr}</div>
+                      <div className="font-extrabold text-sm">
+                        {d.nameAr}{' '}
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px]">
+                          {d.rankAr || 'استشاري'}
+                        </span>
+                      </div>
                       <div className="text-slate-500">
                         {d.titleAr} • {sp?.nameAr} • كشف: <strong>{d.consultationPrice} EGP</strong> / إعادة:{' '}
                         <strong>{d.followupPrice} EGP</strong>
@@ -721,6 +732,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                           setReplaceTarget(d);
                           setReplaceName('');
                           setReplaceTitle(d.titleAr);
+                          setReplaceRank(d.rankAr || 'استشاري');
                           setReplaceConsult(d.consultationPrice);
                           setReplaceFollow(d.followupPrice);
                         }}
@@ -750,154 +762,70 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </div>
       )}
 
-      {/* 4. NURSING & TECHNICIANS */}
-      {subTab === 'nursing' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await api.saveNurse(nurseForm);
-                setNurseForm({ ...nurseForm, nameAr: '' });
-                await onRefresh();
-                notify('تمت إضافة عضو التمريض / الفني بنجاح.');
-              } catch (error) {
-                fail(error);
-              }
-            }}
-            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs h-fit"
-          >
-            <h3 className="font-black text-base">إضافة تمريض أو فني</h3>
-            <input
-              required
-              placeholder="الاسم الكامل"
-              value={nurseForm.nameAr}
-              onChange={(e) => setNurseForm({ ...nurseForm, nameAr: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            />
-            <select
-              value={nurseForm.roleTitle}
-              onChange={(e) => setNurseForm({ ...nurseForm, roleTitle: e.target.value as NursingRole })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
-            >
-              {NURSING_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-            <input
-              placeholder="القسم"
-              value={nurseForm.departmentName}
-              onChange={(e) => setNurseForm({ ...nurseForm, departmentName: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            />
-            <input
-              dir="ltr"
-              placeholder="الهاتف"
-              value={nurseForm.phone}
-              onChange={(e) => setNurseForm({ ...nurseForm, phone: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            />
-            <input
-              placeholder="مواعيد الشفت"
-              value={nurseForm.shiftHours}
-              onChange={(e) => setNurseForm({ ...nurseForm, shiftHours: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 text-white font-bold">
-              إضافة للطاقم
-            </button>
-          </form>
-
-          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 h-fit">
-            {data.nursingStaff.map((n) => (
-              <div
-                key={n.id}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between text-xs"
-              >
-                <div>
-                  <div className="font-extrabold text-sm">{n.nameAr}</div>
-                  <div className="text-teal-700 dark:text-teal-400 font-bold">{n.roleTitle}</div>
-                  <div className="text-slate-500">
-                    {n.departmentName} • {n.shiftHours}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api.deleteNurse(n.id);
-                    await onRefresh();
-                    notify('تم حذف عضو التمريض.');
-                  }}
-                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 5. FULL PRICING MANAGEMENT (EGP) */}
+      {/* 4. FULL PRICING MANAGEMENT (EGP) */}
       {subTab === 'pricing' && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            {flags.clinics_consultations && (
+            {eff.doctors && (
               <button
                 type="button"
                 onClick={() => setPriceTab('doctors')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold ${priceTab === 'doctors' ? 'bg-teal-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'}`}
               >
-                أسعار الكشف والاستشارة
+                أسعار الأطباء
               </button>
             )}
-            {flags.medical_lab && (
+            {eff.hospital && (
+              <button
+                type="button"
+                onClick={() => setPriceTab('hospital')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold ${priceTab === 'hospital' ? 'bg-cyan-700 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'}`}
+              >
+                أسعار المستشفى
+              </button>
+            )}
+            {eff.lab && (
               <button
                 type="button"
                 onClick={() => setPriceTab('lab')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold ${priceTab === 'lab' ? 'bg-sky-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'}`}
               >
-                أسعار التحاليل الطبية
+                أسعار التحاليل
               </button>
             )}
-            {flags.radiology_imaging && (
+            {eff.radiology && (
               <button
                 type="button"
                 onClick={() => setPriceTab('radiology')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold ${priceTab === 'radiology' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'}`}
               >
-                أسعار الأشعة بأنواعها
+                أسعار الأشعة
               </button>
             )}
-            {flags.dialysis_specialized && (
+            {eff.dialysis && (
               <button
                 type="button"
                 onClick={() => setPriceTab('dialysis')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold ${priceTab === 'dialysis' ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'}`}
               >
-                أسعار الغسيل الكلوي والرعاية
+                أسعار الغسيل الكلوي
               </button>
             )}
-            {flags.veterinary_clinic && (
+            {eff.vet && (
               <button
                 type="button"
                 onClick={() => setPriceTab('vet')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold ${priceTab === 'vet' ? 'bg-amber-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'}`}
               >
-                أسعار الخدمات البيطرية
+                أسعار البيطري
               </button>
             )}
           </div>
 
-          {priceTab === 'doctors' && flags.clinics_consultations && (
+          {priceTab === 'doctors' && eff.doctors && (
             <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
               {data.doctors.map((d) => (
-                <div
-                  key={d.id}
-                  className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs"
-                >
+                <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
                   <div className="font-bold">{d.nameAr}</div>
                   <div className="flex items-center gap-2">
                     <span>كشف:</span>
@@ -935,7 +863,74 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
           )}
 
-          {priceTab === 'lab' && flags.medical_lab && (
+          {priceTab === 'hospital' && eff.hospital && (
+            <div className="space-y-4">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await api.saveHospitalService(newHosp);
+                  setNewHosp({ ...newHosp, nameAr: '' });
+                  await onRefresh();
+                  notify('تمت إضافة خدمة المستشفى الجديدة.');
+                }}
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs"
+              >
+                <input
+                  required
+                  placeholder="اسم الغرفة / الوحدة / الإجراء"
+                  value={newHosp.nameAr}
+                  onChange={(e) => setNewHosp({ ...newHosp, nameAr: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+                <input
+                  type="number"
+                  required
+                  placeholder="السعر EGP"
+                  value={newHosp.priceEgp}
+                  onChange={(e) => setNewHosp({ ...newHosp, priceEgp: Number(e.target.value) })}
+                  className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+                <button type="submit" className="px-3 py-2 rounded-xl bg-cyan-700 text-white font-bold">
+                  + إضافة خدمة مستشفى
+                </button>
+              </form>
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                {data.hospitalServices.map((h) => (
+                  <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+                    <strong>{h.nameAr}</strong>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        defaultValue={h.priceEgp}
+                        onBlur={async (e) => {
+                          const val = Number(e.target.value);
+                          if (val !== h.priceEgp) {
+                            await api.saveHospitalService({ id: h.id, priceEgp: val });
+                            await onRefresh();
+                            notify(`تم تحديث سعر (${h.nameAr}) إلى ${val} EGP`);
+                          }
+                        }}
+                        className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold"
+                      />
+                      <span>EGP</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.deleteHospitalService(h.id);
+                          await onRefresh();
+                        }}
+                        className="text-rose-500 p-1"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {priceTab === 'lab' && eff.lab && (
             <div className="space-y-4">
               <form
                 onSubmit={async (e) => {
@@ -943,7 +938,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   await api.saveLabTest(newLab);
                   setNewLab({ ...newLab, code: '', nameAr: '' });
                   await onRefresh();
-                  notify('تمت إضافة التحليل الجديد بسعره.');
+                  notify('تمت إضافة التحليل الجديد.');
                 }}
                 className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs"
               >
@@ -959,14 +954,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   onChange={(e) => setNewLab({ ...newLab, category: e.target.value as LabCategory })}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 >
-                  {LAB_CATS.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
+                  {LAB_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <input
                   type="number"
                   required
-                  placeholder="السعر EGP"
                   value={newLab.priceEgp}
                   onChange={(e) => setNewLab({ ...newLab, priceEgp: Number(e.target.value) })}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -975,13 +967,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   + إضافة تحليل
                 </button>
               </form>
-
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
                 {data.labTests.map((t) => (
                   <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
-                    <div>
-                      <strong>{t.nameAr}</strong> <span className="text-slate-400">({t.category})</span>
-                    </div>
+                    <div><strong>{t.nameAr}</strong></div>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -997,15 +986,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                         className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold"
                       />
                       <span>EGP</span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.deleteLabTest(t.id);
-                          await onRefresh();
-                          notify('تم حذف التحليل.');
-                        }}
-                        className="text-rose-500 p-1"
-                      >
+                      <button type="button" onClick={async () => { await api.deleteLabTest(t.id); await onRefresh(); }} className="text-rose-500 p-1">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -1015,7 +996,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
           )}
 
-          {priceTab === 'radiology' && flags.radiology_imaging && (
+          {priceTab === 'radiology' && eff.radiology && (
             <div className="space-y-4">
               <form
                 onSubmit={async (e) => {
@@ -1039,14 +1020,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   onChange={(e) => setNewRad({ ...newRad, tier: e.target.value as RadiologyTier })}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 >
-                  {RAD_TIERS.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
+                  {RAD_TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <input
                   type="number"
                   required
-                  placeholder="السعر EGP"
                   value={newRad.priceEgp}
                   onChange={(e) => setNewRad({ ...newRad, priceEgp: Number(e.target.value) })}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -1055,13 +1033,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   + إضافة أشعة
                 </button>
               </form>
-
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
                 {data.radiologyExams.map((r) => (
                   <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
-                    <div>
-                      <strong>{r.nameAr}</strong> <span className="text-slate-400">({r.tier})</span>
-                    </div>
+                    <strong>{r.nameAr}</strong>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1077,15 +1052,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                         className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold"
                       />
                       <span>EGP</span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.deleteRadiology(r.id);
-                          await onRefresh();
-                          notify('تم حذف فحص الأشعة.');
-                        }}
-                        className="text-rose-500 p-1"
-                      >
+                      <button type="button" onClick={async () => { await api.deleteRadiology(r.id); await onRefresh(); }} className="text-rose-500 p-1">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -1095,7 +1062,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
           )}
 
-          {priceTab === 'dialysis' && flags.dialysis_specialized && (
+          {priceTab === 'dialysis' && eff.dialysis && (
             <div className="space-y-4">
               <form
                 onSubmit={async (e) => {
@@ -1117,7 +1084,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <input
                   type="number"
                   required
-                  placeholder="السعر EGP"
                   value={newDia.priceEgp}
                   onChange={(e) => setNewDia({ ...newDia, priceEgp: Number(e.target.value) })}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -1126,7 +1092,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   + إضافة خدمة
                 </button>
               </form>
-
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
                 {data.dialysisServices.map((s) => (
                   <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
@@ -1153,7 +1118,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
           )}
 
-          {priceTab === 'vet' && flags.veterinary_clinic && (
+          {priceTab === 'vet' && eff.vet && (
             <div className="space-y-4">
               <form
                 onSubmit={async (e) => {
@@ -1175,7 +1140,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <input
                   type="number"
                   required
-                  placeholder="السعر EGP"
                   value={newVet.priceEgp}
                   onChange={(e) => setNewVet({ ...newVet, priceEgp: Number(e.target.value) })}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -1184,7 +1148,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   + إضافة خدمة بيطرية
                 </button>
               </form>
-
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
                 {data.vetServices.map((v) => (
                   <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
@@ -1213,7 +1176,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </div>
       )}
 
-      {/* 6. BOOKINGS QUEUE */}
+      {/* 5. BOOKINGS QUEUE */}
       {subTab === 'bookings' && (
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
           <h3 className="font-black text-base">قائمة الحجوزات اليومية ({bookings.length})</h3>
@@ -1228,8 +1191,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     {b.patientName} — <span dir="ltr">{b.referenceCode}</span>
                   </div>
                   <div className="text-slate-500">
-                    هاتف: <span dir="ltr">{b.patientPhone}</span> • الإجمالي:{' '}
-                    <strong>{b.totalEgp} EGP</strong>
+                    هاتف: <span dir="ltr">{b.patientPhone}</span> • الإجمالي: <strong>{b.totalEgp} EGP</strong>
                   </div>
                   <div className="text-slate-400 mt-0.5">
                     {b.items.map((i) => `${i.serviceName} (${i.appointmentDate} ${i.startTime})`).join(' | ')}
@@ -1256,7 +1218,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </div>
       )}
 
-      {/* 7. USERS MANAGEMENT */}
+      {/* 6. USERS MANAGEMENT */}
       {subTab === 'users' && isAdminOrOwner && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
@@ -1304,7 +1266,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
             >
               <option value="admin">إدارة المنشأة (Admin)</option>
-              <option value="staff">استقبال / محاسبة (Staff)</option>
+              <option value="staff">استقبال / محاسبة / طاقم (Staff)</option>
               <option value="patient">مريض / عميل (Patient)</option>
             </select>
             <input
@@ -1350,6 +1312,97 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 )}
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* 7. WIPE ALL DEMO DATA & RESTORE */}
+      {subTab === 'wipe_reset' && isAdminOrOwner && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border-2 border-rose-300 dark:border-rose-800 p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-7 h-7 text-rose-600 shrink-0" />
+              <div>
+                <h3 className="font-black text-base text-rose-800 dark:text-rose-200">
+                  مسح جميع البيانات التجريبية وتصفير السجلات (Wipe All Demo / Seed Data)
+                </h3>
+                <p className="text-xs text-rose-700 dark:text-rose-300 mt-1 leading-relaxed">
+                  يقوم هذا الإجراء بحذف جميع الأطباء والموظفين والممرضين والمرضى والحجوزات وأصناف الصيدلية والتحاليل والأشعة التجريبية بالكامل، مع{' '}
+                  <strong>الاحتفاظ بحساب المالك وحساب الإدارة الأساسي وإعدادات قفل/فتح المميزات</strong> لتبدأ بإدخال بياناتك الحقيقية من الصفر.
+                </p>
+              </div>
+            </div>
+
+            {wipeStep === 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setWipeConfirmText('');
+                  setWipeStep(1);
+                }}
+                className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold"
+              >
+                مسح جميع البيانات التجريبية وتصفير السجلات...
+              </button>
+            ) : (
+              <div className="rounded-xl bg-white dark:bg-slate-900 border border-rose-300 p-4 space-y-3 text-xs">
+                <div className="font-black text-rose-700 dark:text-rose-300">
+                  تأكيد مزدوج: اكتب كلمة (مسح) ثم اضغط تأكيد التصفير النهائي:
+                </div>
+                <input
+                  type="text"
+                  value={wipeConfirmText}
+                  onChange={(e) => setWipeConfirmText(e.target.value)}
+                  placeholder="اكتب: مسح"
+                  className="w-full px-3 py-2 rounded-xl border border-rose-300 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={wipeConfirmText.trim() !== 'مسح'}
+                    onClick={async () => {
+                      await api.wipeDemoData();
+                      setWipeStep(0);
+                      setWipeConfirmText('');
+                      await onRefresh();
+                      notify('تم مسح جميع البيانات التجريبية وتصفير السجلات بالكامل! القاعدة الآن جاهزة لإدخال بياناتك الحقيقية.');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:bg-slate-300 text-white font-extrabold"
+                  >
+                    تأكيد التصفير النهائي الآن
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWipeStep(0)}
+                    className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 h-fit">
+            <h3 className="font-black text-base flex items-center gap-2">
+              <RotateCcw className="w-5 h-5 text-teal-600" />
+              استعادة بيانات عرض تجريبية
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              إذا أردت إعادة تعبئة المنظومة بالبيانات المصرية الافتراضية الكاملة لأغراض العرض أو التجربة (مع الحفاظ على إعدادات المالك الحالية)، اضغط الزر أدناه.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                await api.restoreDemoData();
+                await onRefresh();
+                notify('تمت استعادة بيانات العرض التجريبية بنجاح.');
+              }}
+              className="px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              استعادة بيانات عرض تجريبية
+            </button>
           </div>
         </div>
       )}

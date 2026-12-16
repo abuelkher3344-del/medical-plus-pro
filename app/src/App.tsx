@@ -1,18 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { api, getStorageMode } from './services/api';
+import { getEffectiveFlags } from './services/seedData';
 import { AdminPanelView } from './views/AdminPanelView';
 import { AuthAccountsView } from './views/AuthAccountsView';
 import { CartInvoiceView } from './views/CartInvoiceView';
 import { ClinicsView } from './views/ClinicsView';
 import { DepartmentsView } from './views/DepartmentsView';
 import { DialysisView } from './views/DialysisView';
+import { DoctorsDivisionView } from './views/DoctorsDivisionView';
 import { HomeExplorerView } from './views/HomeExplorerView';
+import { HospitalWingView } from './views/HospitalWingView';
 import { LabView } from './views/LabView';
+import { NursingDivisionView } from './views/NursingDivisionView';
 import { OwnerFeatureLocksView } from './views/OwnerFeatureLocksView';
+import { PharmacyDivisionView } from './views/PharmacyDivisionView';
 import { RadiologyView } from './views/RadiologyView';
 import { ReportsA4View } from './views/ReportsA4View';
+import { SecurityGatesView } from './views/SecurityGatesView';
+import { StaffHrDivisionView } from './views/StaffHrDivisionView';
 import { VeterinaryView } from './views/VeterinaryView';
 import type { BootstrapData, CartItem, NavTab } from './types';
 
@@ -57,17 +64,23 @@ export function App() {
     refreshBootstrap();
   }, []);
 
-  // Automatically redirect away if current tab gets locked by Owner
+  // Hard guard: immediately leave any tab whose feature was locked
   useEffect(() => {
     if (!data) return;
-    const f = data.featureFlags;
+    const eff = getEffectiveFlags(data.featureFlags);
     if (
-      (activeTab === 'clinics' && !f.clinics_consultations) ||
-      (activeTab === 'lab' && !f.medical_lab) ||
-      (activeTab === 'radiology' && !f.radiology_imaging) ||
-      (activeTab === 'dialysis' && !f.dialysis_specialized) ||
-      (activeTab === 'veterinary' && !f.veterinary_clinic) ||
-      (activeTab === 'reports' && !f.reports_a4_print)
+      (activeTab === 'hospital' && !eff.hospital) ||
+      (activeTab === 'clinics' && !eff.clinics) ||
+      (activeTab === 'doctors' && !eff.doctors) ||
+      (activeTab === 'nursing' && !eff.nursing) ||
+      (activeTab === 'pharmacy' && !eff.pharmacy) ||
+      (activeTab === 'security' && !eff.security) ||
+      (activeTab === 'staff_hr' && !eff.staffHr) ||
+      (activeTab === 'lab' && !eff.lab) ||
+      (activeTab === 'radiology' && !eff.radiology) ||
+      (activeTab === 'dialysis' && !eff.dialysis) ||
+      (activeTab === 'veterinary' && !eff.vet) ||
+      (activeTab === 'reports' && !eff.reports)
     ) {
       setActiveTab('home');
     }
@@ -86,6 +99,7 @@ export function App() {
     );
   }
 
+  const eff = getEffectiveFlags(data.featureFlags);
   const cartTotal = cart.reduce((s, i) => s + i.priceEgp, 0);
 
   return (
@@ -125,14 +139,21 @@ export function App() {
               onSelectSpecialty={setSelectedSpecialtyId}
             />
           )}
-          {activeTab === 'departments' && (
+          {activeTab === 'departments' && (eff.human || eff.vet) && (
             <DepartmentsView
               data={data}
               onSelectSpecialty={setSelectedSpecialtyId}
               onSelectTab={setActiveTab}
             />
           )}
-          {activeTab === 'clinics' && data.featureFlags.clinics_consultations && (
+          {activeTab === 'hospital' && eff.hospital && (
+            <HospitalWingView
+              data={data}
+              onAddToCart={handleAddToCart}
+              slotRefreshTrigger={slotRefreshTrigger}
+            />
+          )}
+          {activeTab === 'clinics' && eff.clinics && (
             <ClinicsView
               data={data}
               selectedSpecialtyId={selectedSpecialtyId}
@@ -141,28 +162,65 @@ export function App() {
               slotRefreshTrigger={slotRefreshTrigger}
             />
           )}
-          {activeTab === 'lab' && data.featureFlags.medical_lab && (
+          {activeTab === 'doctors' && eff.doctors && (
+            <DoctorsDivisionView
+              data={data}
+              onAddToCart={handleAddToCart}
+              onSelectTab={setActiveTab}
+              slotRefreshTrigger={slotRefreshTrigger}
+            />
+          )}
+          {activeTab === 'nursing' && eff.nursing && (
+            <NursingDivisionView
+              data={data}
+              user={data.user}
+              onRefresh={refreshBootstrap}
+            />
+          )}
+          {activeTab === 'pharmacy' && eff.pharmacy && (
+            <PharmacyDivisionView
+              data={data}
+              user={data.user}
+              onAddToCart={handleAddToCart}
+              onRefresh={refreshBootstrap}
+            />
+          )}
+          {activeTab === 'security' && eff.security && (
+            <SecurityGatesView
+              data={data}
+              user={data.user}
+              onRefresh={refreshBootstrap}
+            />
+          )}
+          {activeTab === 'staff_hr' && eff.staffHr && (
+            <StaffHrDivisionView
+              data={data}
+              user={data.user}
+              onRefresh={refreshBootstrap}
+            />
+          )}
+          {activeTab === 'lab' && eff.lab && (
             <LabView
               data={data}
               onAddToCart={handleAddToCart}
               slotRefreshTrigger={slotRefreshTrigger}
             />
           )}
-          {activeTab === 'radiology' && data.featureFlags.radiology_imaging && (
+          {activeTab === 'radiology' && eff.radiology && (
             <RadiologyView
               data={data}
               onAddToCart={handleAddToCart}
               slotRefreshTrigger={slotRefreshTrigger}
             />
           )}
-          {activeTab === 'dialysis' && data.featureFlags.dialysis_specialized && (
+          {activeTab === 'dialysis' && eff.dialysis && (
             <DialysisView
               data={data}
               onAddToCart={handleAddToCart}
               slotRefreshTrigger={slotRefreshTrigger}
             />
           )}
-          {activeTab === 'veterinary' && data.featureFlags.veterinary_clinic && (
+          {activeTab === 'veterinary' && eff.vet && (
             <VeterinaryView
               data={data}
               onAddToCart={handleAddToCart}
@@ -179,7 +237,7 @@ export function App() {
               onBookingCreated={() => setSlotRefreshTrigger((n) => n + 1)}
             />
           )}
-          {activeTab === 'reports' && data.featureFlags.reports_a4_print && (
+          {activeTab === 'reports' && eff.reports && (
             <ReportsA4View data={data} user={data.user} />
           )}
           {activeTab === 'auth' && (

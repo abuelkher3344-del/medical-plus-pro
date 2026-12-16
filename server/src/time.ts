@@ -77,3 +77,22 @@ export function generateTimeSlots(
   }
   return slots;
 }
+
+export function getArabicDayName(dateStr: string): string {
+  if (!isValidDateStr(dateStr)) return '';
+  const dt = new Date(`${dateStr}T12:00:00Z`);
+  return new Intl.DateTimeFormat('ar-EG', {
+    timeZone: CAIRO_TZ,
+    weekday: 'long',
+  }).format(dt);
+}
+
+export function formatArabicTime12h(timeStr: string): string {
+  const min = parseTimeToMinutes(timeStr);
+  if (min < 0) return timeStr;
+  const h24 = Math.floor(min / 60);
+  const mm = String(min % 60).padStart(2, '0');
+  const period = h24 >= 12 ? 'م' : 'ص';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${mm} ${period} (${timeStr})`;
+}

@@ -10,10 +10,12 @@ interface ReportsA4ViewProps {
 }
 
 const CAT_AR: Record<string, string> = {
+  hospital: 'قسم المستشفى',
   clinic: 'الكشوفات والعيادات',
   lab: 'معمل التحاليل',
   radiology: 'الأشعة',
   dialysis: 'الغسيل الكلوي والرعاية',
+  pharmacy: 'قسم الصيدلية',
   vet: 'العيادة البيطرية',
 };
 

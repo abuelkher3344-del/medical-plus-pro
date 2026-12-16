@@ -5,16 +5,22 @@ import {
   CalendarCheck,
   Clock,
   FlaskConical,
+  HeartHandshake,
   HeartPulse,
+  Hospital,
   MapPin,
   PawPrint,
   Phone,
+  Pill,
   Scan,
+  Shield,
   ShieldCheck,
   Sparkles,
   Stethoscope,
+  UserCheck,
+  Users,
 } from 'lucide-react';
-import { FACILITY_TYPE_LABELS } from '../services/seedData';
+import { FACILITY_TYPE_LABELS, getEffectiveFlags } from '../services/seedData';
 import type { BootstrapData, NavTab } from '../types';
 
 interface HomeExplorerViewProps {
@@ -29,22 +35,123 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
   onSelectSpecialty,
 }) => {
   const [sectorFilter, setSectorFilter] = useState<'all' | 'human' | 'vet'>('all');
-  const flags = data.featureFlags;
+  const eff = getEffectiveFlags(data.featureFlags);
   const fac = data.facility;
 
   const visibleDoctors = data.doctors.filter((d) =>
     sectorFilter === 'all' ? true : d.sector === sectorFilter
   );
 
+  const sectorCards: Array<{
+    tab: NavTab;
+    title: string;
+    subtitle: string;
+    icon: React.ReactNode;
+    colorClass: string;
+    show: boolean;
+  }> = [
+    {
+      tab: 'hospital',
+      title: 'قسم المستشفى',
+      subtitle: `${data.hospitalServices.length} وحدة (داخلي / طوارئ / عمليات / رعاية)`,
+      icon: <Hospital className="w-6 h-6" />,
+      colorClass: 'bg-cyan-50 dark:bg-cyan-950 text-cyan-600',
+      show: eff.hospital,
+    },
+    {
+      tab: 'clinics',
+      title: 'قسم العيادات',
+      subtitle: `${data.specialties.filter((s) => s.sector === 'human').length} تخصصاً طبياً للكشوفات`,
+      icon: <Stethoscope className="w-6 h-6" />,
+      colorClass: 'bg-teal-50 dark:bg-teal-950 text-teal-600',
+      show: eff.clinics,
+    },
+    {
+      tab: 'doctors',
+      title: 'قسم الأطباء',
+      subtitle: `${data.doctors.length} طبيب واستشاري بجدول مستقل`,
+      icon: <UserCheck className="w-6 h-6" />,
+      colorClass: 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600',
+      show: eff.doctors,
+    },
+    {
+      tab: 'nursing',
+      title: 'قسم التمريض',
+      subtitle: `${data.staffMembers.filter((s) => s.division === 'nursing').length} ممرض وممرضة مسجلين`,
+      icon: <HeartHandshake className="w-6 h-6" />,
+      colorClass: 'bg-teal-50 dark:bg-teal-950 text-teal-700',
+      show: eff.nursing,
+    },
+    {
+      tab: 'pharmacy',
+      title: 'قسم الصيدلية',
+      subtitle: `${data.pharmacyItems.length} صنف دوائي ومستلزمات طبية`,
+      icon: <Pill className="w-6 h-6" />,
+      colorClass: 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700',
+      show: eff.pharmacy,
+    },
+    {
+      tab: 'security',
+      title: 'قسم الأمن والسكيورتي',
+      subtitle: `${data.staffMembers.filter((s) => s.division === 'security').length} أفراد أمن وبوابات`,
+      icon: <Shield className="w-6 h-6" />,
+      colorClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-400',
+      show: eff.security,
+    },
+    {
+      tab: 'staff_hr',
+      title: 'قسم الموظفين والإداريين',
+      subtitle: `${data.staffMembers.length} موظف بالرقم القومي و30 وظيفة`,
+      icon: <Users className="w-6 h-6" />,
+      colorClass: 'bg-sky-50 dark:bg-sky-950 text-sky-700',
+      show: eff.staffHr,
+    },
+    {
+      tab: 'lab',
+      title: 'معمل التحاليل الطبية',
+      subtitle: `${data.labTests.length} تحليل وباقة فحص`,
+      icon: <FlaskConical className="w-6 h-6" />,
+      colorClass: 'bg-sky-50 dark:bg-sky-950 text-sky-600',
+      show: eff.lab,
+    },
+    {
+      tab: 'radiology',
+      title: 'قسم الأشعة المتكامل',
+      subtitle: `${data.radiologyExams.length} فحص (X-Ray / CT / MRI / تداخلية)`,
+      icon: <Scan className="w-6 h-6" />,
+      colorClass: 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600',
+      show: eff.radiology,
+    },
+    {
+      tab: 'dialysis',
+      title: 'الغسيل الكلوي والرعاية',
+      subtitle: `${data.dialysisServices.length} وحدة وجلسة متخصصة`,
+      icon: <HeartPulse className="w-6 h-6" />,
+      colorClass: 'bg-rose-50 dark:bg-rose-950 text-rose-600',
+      show: eff.dialysis,
+    },
+    {
+      tab: 'veterinary',
+      title: 'المستشفى والعيادة البيطرية',
+      subtitle: `${data.vetServices.length} خدمة كشف وتطعيم وجراحة`,
+      icon: <PawPrint className="w-6 h-6" />,
+      colorClass: 'bg-amber-50 dark:bg-amber-950 text-amber-600',
+      show: eff.vet,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-l from-teal-700 via-teal-800 to-emerald-900 text-white p-6 md:p-8 shadow-xl">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>{FACILITY_TYPE_LABELS[fac.facilityType]} • الجنيه المصري EGP</span>
+              <span>
+                {FACILITY_TYPE_LABELS[fac.facilityType]} • الجنيه المصري EGP
+                {!eff.human && eff.vet ? ' • الوضع البيطري الحصري' : ''}
+                {eff.human && !eff.vet ? ' • الوضع الطبي البشري الحصري' : ''}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black leading-snug">{fac.nameAr}</h1>
             <p className="text-sm sm:text-base text-teal-100 leading-relaxed">{fac.taglineAr}</p>
@@ -65,7 +172,7 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
-            {flags.clinics_consultations && (
+            {eff.clinics && (
               <button
                 type="button"
                 onClick={() => onSelectTab('clinics')}
@@ -73,6 +180,16 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
               >
                 <CalendarCheck className="w-4 h-4" />
                 احجز كشفك الآن
+              </button>
+            )}
+            {!eff.human && eff.vet && (
+              <button
+                type="button"
+                onClick={() => onSelectTab('veterinary')}
+                className="px-5 py-3 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-sm shadow-lg hover:bg-amber-300 flex items-center justify-center gap-2"
+              >
+                <PawPrint className="w-4 h-4" />
+                احجز بالعيادة البيطرية
               </button>
             )}
             <button
@@ -87,7 +204,6 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
         </div>
       </section>
 
-      {/* Mode Switcher + KPI Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
           <button
@@ -97,18 +213,20 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
               sectorFilter === 'all' ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'
             }`}
           >
-            المنظومة الشاملة
+            المتاح بالمنظومة
           </button>
-          <button
-            type="button"
-            onClick={() => setSectorFilter('human')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
-              sectorFilter === 'human' ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            القطاع الطبي البشري
-          </button>
-          {flags.veterinary_clinic && (
+          {eff.human && (
+            <button
+              type="button"
+              onClick={() => setSectorFilter('human')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                sectorFilter === 'human' ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              القطاع الطبي البشري
+            </button>
+          )}
+          {eff.vet && (
             <button
               type="button"
               onClick={() => setSectorFilter('vet')}
@@ -133,92 +251,37 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
         </div>
       </div>
 
-      {/* Quick Module Cards (Strictly filtered by enabled flags) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        {flags.clinics_consultations && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('clinics')}
-            className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 shadow-sm hover:shadow-md transition group"
-          >
-            <div className="w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-              <Stethoscope className="w-6 h-6" />
-            </div>
-            <h3 className="font-extrabold text-sm">الكشوفات والعيادات</h3>
-            <p className="text-xs text-slate-500 mt-1">{data.doctors.length} طبيب واستشاري متاح</p>
-          </button>
-        )}
-
-        {flags.medical_lab && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('lab')}
-            className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500 shadow-sm hover:shadow-md transition group"
-          >
-            <div className="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-950 text-sky-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-              <FlaskConical className="w-6 h-6" />
-            </div>
-            <h3 className="font-extrabold text-sm">معمل التحاليل الطبية</h3>
-            <p className="text-xs text-slate-500 mt-1">{data.labTests.length} تحليل وباقة فحص</p>
-          </button>
-        )}
-
-        {flags.radiology_imaging && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('radiology')}
-            className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 shadow-sm hover:shadow-md transition group"
-          >
-            <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-              <Scan className="w-6 h-6" />
-            </div>
-            <h3 className="font-extrabold text-sm">قسم الأشعة المتكامل</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              {data.radiologyExams.length} فحص (X-Ray / CT / MRI / تداخلية)
-            </p>
-          </button>
-        )}
-
-        {flags.dialysis_specialized && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('dialysis')}
-            className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-rose-500 shadow-sm hover:shadow-md transition group"
-          >
-            <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-950 text-rose-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-              <HeartPulse className="w-6 h-6" />
-            </div>
-            <h3 className="font-extrabold text-sm">الغسيل الكلوي والرعاية</h3>
-            <p className="text-xs text-slate-500 mt-1">{data.dialysisServices.length} وحدة وجلسة متخصصة</p>
-          </button>
-        )}
-
-        {flags.veterinary_clinic && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('veterinary')}
-            className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500 shadow-sm hover:shadow-md transition group"
-          >
-            <div className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-              <PawPrint className="w-6 h-6" />
-            </div>
-            <h3 className="font-extrabold text-sm">المستشفى والعيادة البيطرية</h3>
-            <p className="text-xs text-slate-500 mt-1">{data.vetServices.length} خدمة كشف وتطعيم وجراحة</p>
-          </button>
-        )}
+      {/* Independent Sector Cards (Only enabled modules exist in DOM!) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {sectorCards
+          .filter((c) => c.show)
+          .map((c) => (
+            <button
+              key={c.tab}
+              type="button"
+              onClick={() => onSelectTab(c.tab)}
+              className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 shadow-sm hover:shadow-md transition group"
+            >
+              <div className={`w-11 h-11 rounded-xl ${c.colorClass} flex items-center justify-center mb-3 group-hover:scale-105 transition`}>
+                {c.icon}
+              </div>
+              <h3 className="font-extrabold text-sm">{c.title}</h3>
+              <p className="text-xs text-slate-500 mt-1">{c.subtitle}</p>
+            </button>
+          ))}
       </section>
 
       {/* Featured Doctors */}
-      {flags.clinics_consultations && visibleDoctors.length > 0 && (
+      {eff.doctors && visibleDoctors.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-black">نخبة الأطباء والاستشاريين</h2>
             <button
               type="button"
-              onClick={() => onSelectTab('clinics')}
+              onClick={() => onSelectTab('doctors')}
               className="text-xs font-bold text-teal-600 hover:underline"
             >
-              عرض كل الأطباء وحجز موعد ←
+              فتح قسم الأطباء وجداولهم ←
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -233,7 +296,9 @@ export const HomeExplorerView: React.FC<HomeExplorerViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="font-extrabold text-sm">{doc.nameAr}</h3>
-                        <p className="text-xs text-teal-700 dark:text-teal-400 font-semibold">{doc.titleAr}</p>
+                        <p className="text-xs text-teal-700 dark:text-teal-400 font-semibold">
+                          {doc.rankAr || 'استشاري'} • {doc.titleAr}
+                        </p>
                       </div>
                       <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
                         {spec?.nameAr || 'تخصصي'}

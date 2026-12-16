@@ -1,11 +1,16 @@
 export type FeatureKey =
+  | 'human_medicine'
+  | 'veterinary_clinic'
+  | 'hospital_wing'
   | 'clinics_consultations'
   | 'multi_doctor'
   | 'nursing_staff'
+  | 'pharmacy_division'
+  | 'security_gates'
+  | 'staff_hr'
   | 'medical_lab'
   | 'radiology_imaging'
   | 'dialysis_specialized'
-  | 'veterinary_clinic'
   | 'multi_branch'
   | 'reports_a4_print'
   | 'accounts_auth';
@@ -14,6 +19,8 @@ export type BundlePresetId =
   | 'small_clinic'
   | 'lab_radiology'
   | 'polyclinic_complex'
+  | 'human_only'
+  | 'vet_only'
   | 'full_hospital';
 
 export type UserRole = 'owner' | 'admin' | 'staff' | 'patient';
@@ -28,10 +35,70 @@ export type FacilityType =
   | 'dialysis_center'
   | 'vet_hospital';
 
+export type DoctorRank =
+  | 'طبيب امتياز'
+  | 'طبيب مقيم'
+  | 'أخصائي'
+  | 'استشاري'
+  | 'استشاري أول'
+  | 'رئيس قسم'
+  | 'أستاذ مساعد'
+  | 'أستاذ دكتور'
+  | 'طبيب بيطري أخصائي'
+  | 'استشاري بيطري';
+
+export type StaffJobTitle =
+  | 'مدير مستشفى'
+  | 'نائب مدير'
+  | 'مدير فرع'
+  | 'مدير إداري'
+  | 'طبيب استشاري'
+  | 'طبيب أخصائي'
+  | 'طبيب مقيم'
+  | 'رئيس تمريض'
+  | 'مشرف تمريض'
+  | 'ممرض'
+  | 'ممرضة'
+  | 'فني تمريض'
+  | 'مساعد تمريض'
+  | 'صيدلي'
+  | 'مساعد صيدلي'
+  | 'أخصائي تحاليل'
+  | 'فني مختبر'
+  | 'أخصائي أشعة'
+  | 'فني أشعة'
+  | 'موظف استقبال'
+  | 'موظف حسابات'
+  | 'أمين خزينة'
+  | 'محاسب'
+  | 'فرد أمن'
+  | 'مسؤول بوابة'
+  | 'موظف شؤون عاملين'
+  | 'كاتب إدخال بيانات'
+  | 'عامل خدمات ومعاون'
+  | 'عامل نظافة'
+  | 'سائق إسعاف أو نقل';
+
+export type StaffDivision =
+  | 'hospital'
+  | 'clinics'
+  | 'nursing'
+  | 'pharmacy'
+  | 'security'
+  | 'lab'
+  | 'radiology'
+  | 'admin';
+
 export type NavTab =
   | 'home'
   | 'departments'
+  | 'hospital'
   | 'clinics'
+  | 'doctors'
+  | 'nursing'
+  | 'pharmacy'
+  | 'security'
+  | 'staff_hr'
   | 'lab'
   | 'radiology'
   | 'dialysis'
@@ -91,6 +158,7 @@ export interface Doctor {
   id: string;
   nameAr: string;
   titleAr: string;
+  rankAr: DoctorRank;
   specialtyId: string;
   branchId: string;
   sector: 'human' | 'vet';
@@ -120,6 +188,56 @@ export interface NurseTech {
   phone: string;
   shiftHours: string;
   isActive: boolean;
+}
+
+export interface HospitalService {
+  id: string;
+  nameAr: string;
+  wingCategory: 'الأقسام الداخلية' | 'الطوارئ' | 'العمليات' | 'الرعاية المركزة' | 'الوحدات المتخصصة';
+  unitId: string;
+  unitNameAr: string;
+  priceEgp: number;
+  durationMinutes: number;
+  notesAr: string;
+  isActive: boolean;
+}
+
+export interface PharmacyItem {
+  id: string;
+  code: string;
+  nameAr: string;
+  category: 'أدوية' | 'مستلزمات طبية' | 'محاليل وحقن' | 'عناية وطوارئ';
+  stockQty: number;
+  priceEgp: number;
+  requiresPrescription: boolean;
+  expiryDate: string;
+  notesAr: string;
+  isActive: boolean;
+}
+
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  nationalId: string;
+  jobTitle: StaffJobTitle;
+  division: StaffDivision;
+  departmentOrGate: string;
+  branchId: string;
+  phone: string;
+  shiftHours: string;
+  isActive: boolean;
+  loginEmail: string;
+  createdAt: string;
+}
+
+export interface SecurityGateLog {
+  id: string;
+  gateName: string;
+  guardName: string;
+  visitorOrPlate: string;
+  logType: 'دخول' | 'خروج' | 'بلاغ أمني';
+  notes: string;
+  createdAt: string;
 }
 
 export type LabCategory =
@@ -198,7 +316,14 @@ export interface UserAccount {
   createdAt: string;
 }
 
-export type ServiceCategoryType = 'clinic' | 'lab' | 'radiology' | 'dialysis' | 'vet';
+export type ServiceCategoryType =
+  | 'hospital'
+  | 'clinic'
+  | 'lab'
+  | 'radiology'
+  | 'dialysis'
+  | 'pharmacy'
+  | 'vet';
 
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 
@@ -270,6 +395,10 @@ export interface BootstrapData {
   specialties: Specialty[];
   doctors: Doctor[];
   nursingStaff: NurseTech[];
+  hospitalServices: HospitalService[];
+  pharmacyItems: PharmacyItem[];
+  staffMembers: StaffMember[];
+  securityLogs: SecurityGateLog[];
   labTests: LabTest[];
   radiologyExams: RadiologyExam[];
   dialysisServices: DialysisService[];

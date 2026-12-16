@@ -10,12 +10,16 @@ import type {
   Doctor,
   FacilityConfig,
   FeatureFlagsMap,
+  HospitalService,
   LabTest,
   NurseTech,
+  PharmacyItem,
   RadiologyExam,
   ReportsSummary,
+  SecurityGateLog,
   SlotInfo,
   Specialty,
+  StaffMember,
   UserAccount,
   UserRole,
   VetService,
@@ -101,7 +105,19 @@ export const api = {
     return res.user;
   },
 
-  async register(payload: { fullName: string; email: string; phone: string; password: string }): Promise<UserAccount> {
+  async register(payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+    accountType?: 'patient' | 'staff';
+    nationalId?: string;
+    jobTitle?: StaffMember['jobTitle'];
+    division?: StaffMember['division'];
+    departmentOrGate?: string;
+    branchId?: string;
+    shiftHours?: string;
+  }): Promise<UserAccount> {
     if (await detectBackend()) {
       const res = await http<{ token: string; user: UserAccount }>('/api/auth/register', {
         method: 'POST',
@@ -206,6 +222,25 @@ export const api = {
     return localEngine.applyPreset(masterPassword, presetId);
   },
 
+  async wipeDemoData(): Promise<void> {
+    if (await detectBackend()) {
+      await http('/api/admin/wipe-demo-data', {
+        method: 'POST',
+        body: JSON.stringify({ confirmWipe: 'WIPE_ALL_DEMO_DATA' }),
+      });
+      return;
+    }
+    localEngine.wipeDemoData('WIPE_ALL_DEMO_DATA');
+  },
+
+  async restoreDemoData(): Promise<void> {
+    if (await detectBackend()) {
+      await http('/api/admin/restore-demo-data', { method: 'POST' });
+      return;
+    }
+    localEngine.restoreDemoData();
+  },
+
   async updateFacility(patch: Partial<FacilityConfig>): Promise<FacilityConfig> {
     if (await detectBackend()) {
       const res = await http<{ facility: FacilityConfig }>('/api/admin/facility', {
@@ -265,7 +300,14 @@ export const api = {
 
   async replaceDoctor(
     id: string,
-    payload: { newNameAr: string; newTitleAr?: string; consultationPrice?: number; followupPrice?: number; bioAr?: string }
+    payload: {
+      newNameAr: string;
+      newTitleAr?: string;
+      newRankAr?: Doctor['rankAr'];
+      consultationPrice?: number;
+      followupPrice?: number;
+      bioAr?: string;
+    }
   ): Promise<Doctor> {
     if (await detectBackend()) {
       const res = await http<{ doctor: Doctor }>(`/api/admin/doctors/${id}/replace`, {
@@ -283,6 +325,92 @@ export const api = {
       return;
     }
     localEngine.deleteDoctor(id);
+  },
+
+  async saveHospitalService(svc: Partial<HospitalService> & { id?: string }): Promise<HospitalService> {
+    if (await detectBackend()) {
+      const method = svc.id ? 'PUT' : 'POST';
+      const url = svc.id ? `/api/admin/hospital-services/${svc.id}` : '/api/admin/hospital-services';
+      const res = await http<{ hospitalService: HospitalService }>(url, { method, body: JSON.stringify(svc) });
+      return res.hospitalService;
+    }
+    return localEngine.saveHospitalService(svc);
+  },
+
+  async deleteHospitalService(id: string): Promise<void> {
+    if (await detectBackend()) {
+      await http(`/api/admin/hospital-services/${id}`, { method: 'DELETE' });
+      return;
+    }
+    localEngine.deleteHospitalService(id);
+  },
+
+  async savePharmacyItem(item: Partial<PharmacyItem> & { id?: string }): Promise<PharmacyItem> {
+    if (await detectBackend()) {
+      const method = item.id ? 'PUT' : 'POST';
+      const url = item.id ? `/api/admin/pharmacy/${item.id}` : '/api/admin/pharmacy';
+      const res = await http<{ pharmacyItem: PharmacyItem }>(url, { method, body: JSON.stringify(item) });
+      return res.pharmacyItem;
+    }
+    return localEngine.savePharmacyItem(item);
+  },
+
+  async dispensePharmacyItem(id: string, quantity = 1): Promise<PharmacyItem> {
+    if (await detectBackend()) {
+      const res = await http<{ pharmacyItem: PharmacyItem }>(`/api/pharmacy/${id}/dispense`, {
+        method: 'POST',
+        body: JSON.stringify({ quantity }),
+      });
+      return res.pharmacyItem;
+    }
+    return localEngine.dispensePharmacyItem(id, quantity);
+  },
+
+  async deletePharmacyItem(id: string): Promise<void> {
+    if (await detectBackend()) {
+      await http(`/api/admin/pharmacy/${id}`, { method: 'DELETE' });
+      return;
+    }
+    localEngine.deletePharmacyItem(id);
+  },
+
+  async saveStaffMember(
+    member: Partial<StaffMember> & { id?: string; loginPassword?: string }
+  ): Promise<StaffMember> {
+    if (await detectBackend()) {
+      const method = member.id ? 'PUT' : 'POST';
+      const url = member.id ? `/api/admin/staff/${member.id}` : '/api/admin/staff';
+      const res = await http<{ staffMember: StaffMember }>(url, { method, body: JSON.stringify(member) });
+      return res.staffMember;
+    }
+    return localEngine.saveStaffMember(member);
+  },
+
+  async deleteStaffMember(id: string): Promise<void> {
+    if (await detectBackend()) {
+      await http(`/api/admin/staff/${id}`, { method: 'DELETE' });
+      return;
+    }
+    localEngine.deleteStaffMember(id);
+  },
+
+  async addSecurityLog(log: Omit<SecurityGateLog, 'id' | 'createdAt'>): Promise<SecurityGateLog> {
+    if (await detectBackend()) {
+      const res = await http<{ securityLog: SecurityGateLog }>('/api/security/logs', {
+        method: 'POST',
+        body: JSON.stringify(log),
+      });
+      return res.securityLog;
+    }
+    return localEngine.addSecurityLog(log);
+  },
+
+  async deleteSecurityLog(id: string): Promise<void> {
+    if (await detectBackend()) {
+      await http(`/api/security/logs/${id}`, { method: 'DELETE' });
+      return;
+    }
+    localEngine.deleteSecurityLog(id);
   },
 
   async saveNurse(nurse: Partial<NurseTech> & { id?: string }): Promise<NurseTech> {

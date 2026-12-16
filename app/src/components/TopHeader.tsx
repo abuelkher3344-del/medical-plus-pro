@@ -11,6 +11,7 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
+import { getEffectiveFlags } from '../services/seedData';
 import type { BootstrapData, NavTab, UserAccount } from '../types';
 
 interface TopHeaderProps {
@@ -29,7 +30,7 @@ interface TopHeaderProps {
 const ROLE_AR: Record<string, string> = {
   owner: 'المالك',
   admin: 'إدارة المنشأة',
-  staff: 'استقبال/محاسبة',
+  staff: 'استقبال/طاقم',
   patient: 'مريض/عميل',
 };
 
@@ -48,7 +49,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const flags = data.featureFlags;
+  const eff = getEffectiveFlags(data.featureFlags);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -67,15 +68,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       }
     }
     for (const d of data.doctors) {
-      if (d.nameAr.toLowerCase().includes(q) || d.titleAr.toLowerCase().includes(q)) {
+      if (d.nameAr.toLowerCase().includes(q) || d.titleAr.toLowerCase().includes(q) || (d.rankAr || '').toLowerCase().includes(q)) {
         results.push({
           id: d.id,
-          label: d.nameAr,
+          label: `${d.nameAr} (${d.rankAr || 'استشاري'})`,
           sub: d.titleAr,
-          tab: d.sector === 'vet' ? 'veterinary' : 'clinics',
+          tab: 'doctors',
           price: d.consultationPrice,
           specId: d.specialtyId,
         });
+      }
+    }
+    for (const h of data.hospitalServices) {
+      if (h.nameAr.toLowerCase().includes(q) || h.wingCategory.toLowerCase().includes(q)) {
+        results.push({ id: h.id, label: h.nameAr, sub: `المستشفى • ${h.wingCategory}`, tab: 'hospital', price: h.priceEgp });
+      }
+    }
+    for (const p of data.pharmacyItems) {
+      if (p.nameAr.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)) {
+        results.push({ id: p.id, label: p.nameAr, sub: `الصيدلية • ${p.category}`, tab: 'pharmacy', price: p.priceEgp });
       }
     }
     for (const l of data.labTests) {
@@ -98,13 +109,26 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         results.push({ id: vs.id, label: vs.nameAr, sub: `بيطري • ${vs.category}`, tab: 'veterinary', price: vs.priceEgp });
       }
     }
-    return results.slice(0, 10);
+    return results.slice(0, 12);
   }, [searchQuery, data]);
+
+  const quickLinks: Array<{ id: NavTab; label: string; show: boolean }> = [
+    { id: 'hospital', label: 'قسم المستشفى', show: eff.hospital },
+    { id: 'clinics', label: 'قسم العيادات', show: eff.clinics },
+    { id: 'doctors', label: 'قسم الأطباء', show: eff.doctors },
+    { id: 'nursing', label: 'قسم التمريض', show: eff.nursing },
+    { id: 'pharmacy', label: 'قسم الصيدلية', show: eff.pharmacy },
+    { id: 'security', label: 'الأمن والسكيورتي', show: eff.security },
+    { id: 'staff_hr', label: 'الموظفين والإداريين', show: eff.staffHr },
+    { id: 'lab', label: 'معمل التحاليل', show: eff.lab },
+    { id: 'radiology', label: 'قسم الأشعة', show: eff.radiology },
+    { id: 'dialysis', label: 'الغسيل الكلوي', show: eff.dialysis },
+    { id: 'veterinary', label: 'القطاع البيطري', show: eff.vet },
+  ];
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
       <div className="px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        {/* Right side: Mobile menu + Quick Services Dropdown */}
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -121,7 +145,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               onClick={() => setMenuOpen((v) => !v)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-sm font-bold hover:bg-teal-100 dark:hover:bg-teal-900/60"
             >
-              <span>الأقسام والتخصصات</span>
+              <span>الأقسام والقطاعات</span>
               <ChevronDown className="w-4 h-4" />
             </button>
 
@@ -130,74 +154,29 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
                 <div className="absolute right-0 mt-2 w-80 max-h-[75vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 z-30 space-y-3">
                   <div>
-                    <div className="text-xs font-extrabold text-slate-400 px-2 mb-1.5">الأقسام الرئيسية</div>
+                    <div className="text-xs font-extrabold text-slate-400 px-2 mb-1.5">القطاعات المفعّلة</div>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {flags.clinics_consultations && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectTab('clinics');
-                            setMenuOpen(false);
-                          }}
-                          className="text-right px-2.5 py-2 rounded-lg text-xs font-bold bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60"
-                        >
-                          الكشوفات والعيادات
-                        </button>
-                      )}
-                      {flags.medical_lab && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectTab('lab');
-                            setMenuOpen(false);
-                          }}
-                          className="text-right px-2.5 py-2 rounded-lg text-xs font-bold bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60"
-                        >
-                          معمل التحاليل
-                        </button>
-                      )}
-                      {flags.radiology_imaging && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectTab('radiology');
-                            setMenuOpen(false);
-                          }}
-                          className="text-right px-2.5 py-2 rounded-lg text-xs font-bold bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60"
-                        >
-                          قسم الأشعة
-                        </button>
-                      )}
-                      {flags.dialysis_specialized && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectTab('dialysis');
-                            setMenuOpen(false);
-                          }}
-                          className="text-right px-2.5 py-2 rounded-lg text-xs font-bold bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60"
-                        >
-                          الغسيل الكلوي
-                        </button>
-                      )}
-                      {flags.veterinary_clinic && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectTab('veterinary');
-                            setMenuOpen(false);
-                          }}
-                          className="text-right px-2.5 py-2 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300"
-                        >
-                          القسم البيطري
-                        </button>
-                      )}
+                      {quickLinks
+                        .filter((q) => q.show)
+                        .map((q) => (
+                          <button
+                            key={q.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectTab(q.id);
+                              setMenuOpen(false);
+                            }}
+                            className="text-right px-2.5 py-2 rounded-lg text-xs font-bold bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 truncate"
+                          >
+                            {q.label}
+                          </button>
+                        ))}
                     </div>
                   </div>
 
-                  {flags.clinics_consultations && (
+                  {data.specialties.length > 0 && (
                     <div>
-                      <div className="text-xs font-extrabold text-slate-400 px-2 mb-1.5">التخصصات الطبية</div>
+                      <div className="text-xs font-extrabold text-slate-400 px-2 mb-1.5">التخصصات المتاحة</div>
                       <div className="grid grid-cols-2 gap-1">
                         {data.specialties.map((sp) => (
                           <button
@@ -226,14 +205,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </span>
         </div>
 
-        {/* Center: Instant Live Search */}
         <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="ابحث عن طبيب، تخصص، تحليل، أشعة، غسيل أو بيطري..."
+            placeholder="بحث فوري في الأقسام المفعّلة (طبيب، دواء، تحليل، أشعة...)"
             className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
           />
           {searchResults.length > 0 && (
@@ -264,7 +242,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </div>
 
-        {/* Left side: Cart + Theme + Print A4 + Account */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -287,7 +264,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          {flags.reports_a4_print && (
+          {eff.reports && (
             <button
               type="button"
               onClick={() => window.print()}
@@ -299,7 +276,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             </button>
           )}
 
-          {flags.accounts_auth || user ? (
+          {eff.accounts || user ? (
             <button
               type="button"
               onClick={() => onSelectTab(user && user.role !== 'patient' ? 'admin' : 'auth')}
@@ -324,7 +301,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('owner_locks')}
-              title="دخول المالك"
+              title="بوابة المالك"
               className="p-2 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400"
             >
               <Lock className="w-4 h-4" />

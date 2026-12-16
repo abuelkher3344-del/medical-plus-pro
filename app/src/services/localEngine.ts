@@ -2,6 +2,8 @@ import {
   ALL_FEATURE_KEYS,
   BUNDLE_PRESETS,
   createInitialSeedState,
+  formatArabicTime12h,
+  getArabicDayName,
   type LocalDatabaseState,
 } from './seedData';
 import type {
@@ -17,20 +19,24 @@ import type {
   FacilityConfig,
   FeatureFlagsMap,
   FeatureKey,
+  HospitalService,
   LabTest,
   NurseTech,
+  PharmacyItem,
   RadiologyExam,
   ReportsSummary,
+  SecurityGateLog,
   ServiceCategoryType,
   SlotInfo,
   Specialty,
+  StaffMember,
   UserAccount,
   UserRole,
   VetService,
 } from '../types';
 
-const STORAGE_KEY = 'medicalplus_pro_v1_state';
-const SESSION_KEY = 'medicalplus_pro_v1_user_id';
+const STORAGE_KEY = 'medicalplus_pro_v2_state';
+const SESSION_KEY = 'medicalplus_pro_v2_user_id';
 const OWNER_MASTER_PW = 'MP-OWNER-MASTER-2026#';
 
 function loadState(): LocalDatabaseState {
@@ -41,7 +47,12 @@ function loadState(): LocalDatabaseState {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
       return init;
     }
-    return JSON.parse(raw) as LocalDatabaseState;
+    const parsed = JSON.parse(raw) as LocalDatabaseState;
+    // Ensure all 15 feature keys exist if migrating
+    for (const k of ALL_FEATURE_KEYS) {
+      if (typeof parsed.featureFlags[k] !== 'boolean') parsed.featureFlags[k] = true;
+    }
+    return parsed;
   } catch {
     const init = createInitialSeedState();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
@@ -60,6 +71,11 @@ export function normalizeEgyptPhone(raw: string): { valid: boolean; local: strin
   else if (digits.startsWith('00201') && digits.length === 14) local = '0' + digits.slice(4);
   const valid = /^01[0125]\d{8}$/.test(local);
   return { valid, local, whatsapp: valid ? `2${local}` : '' };
+}
+
+export function normalizeNationalId(raw: string): { valid: boolean; clean: string } {
+  const clean = raw.replace(/\D/g, '');
+  return { valid: /^\d{14}$/.test(clean), clean };
 }
 
 function getCairoParts(date = new Date()): { dateStr: string; minutes: number } {
@@ -92,12 +108,14 @@ function formatMin(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }
 
-const CAT_FEATURE: Record<ServiceCategoryType, FeatureKey> = {
-  clinic: 'clinics_consultations',
-  lab: 'medical_lab',
-  radiology: 'radiology_imaging',
-  dialysis: 'dialysis_specialized',
-  vet: 'veterinary_clinic',
+const CAT_FEATURES: Record<ServiceCategoryType, FeatureKey[]> = {
+  hospital: ['human_medicine', 'hospital_wing'],
+  clinic: ['human_medicine', 'clinics_consultations'],
+  lab: ['human_medicine', 'medical_lab'],
+  radiology: ['human_medicine', 'radiology_imaging'],
+  dialysis: ['human_medicine', 'dialysis_specialized'],
+  pharmacy: ['pharmacy_division'],
+  vet: ['veterinary_clinic'],
 };
 
 function sanitizeUser(u: LocalDatabaseState['users'][number]): UserAccount {
@@ -119,6 +137,49 @@ export const localEngine = {
     return this.getBootstrap();
   },
 
+  wipeDemoData(confirmWipe: string): void {
+    if (confirmWipe !== 'WIPE_ALL_DEMO_DATA') {
+      throw new Error('يرجى تأكيد مسح جميع البيانات التجريبية وتصفير السجلات.');
+    }
+    const s = loadState();
+    s.bookings = [];
+    s.doctors = [];
+    s.nursingStaff = [];
+    s.hospitalServices = [];
+    s.pharmacyItems = [];
+    s.staffMembers = [];
+    s.securityLogs = [];
+    s.labTests = [];
+    s.radiologyExams = [];
+    s.dialysisServices = [];
+    s.vetServices = [];
+    s.users = s.users.filter((u) => u.role === 'owner' || u.role === 'admin');
+    saveState(s);
+  },
+
+  restoreDemoData(): void {
+    const s = loadState();
+    const seed = createInitialSeedState();
+    // Preserve current feature flags & facility config while restoring demo operational records
+    s.doctors = seed.doctors;
+    s.nursingStaff = seed.nursingStaff;
+    s.hospitalServices = seed.hospitalServices;
+    s.pharmacyItems = seed.pharmacyItems;
+    s.staffMembers = seed.staffMembers;
+    s.securityLogs = seed.securityLogs;
+    s.labTests = seed.labTests;
+    s.radiologyExams = seed.radiologyExams;
+    s.dialysisServices = seed.dialysisServices;
+    s.vetServices = seed.vetServices;
+    s.bookings = seed.bookings;
+    for (const su of seed.users) {
+      if (!s.users.some((u) => u.email.toLowerCase() === su.email.toLowerCase())) {
+        s.users.push(su);
+      }
+    }
+    saveState(s);
+  },
+
   getCurrentUser(): UserAccount | null {
     const uid = localStorage.getItem(SESSION_KEY);
     if (!uid) return null;
@@ -130,14 +191,28 @@ export const localEngine = {
   getBootstrap(): BootstrapData {
     const s = loadState();
     const flags = s.featureFlags;
-    const branches = flags.multi_branch ? s.branches : s.branches.slice(0, 1);
-    const specialties = flags.veterinary_clinic
-      ? s.specialties
-      : s.specialties.filter((sp) => sp.sector !== 'vet');
+    const humanOn = flags.human_medicine;
+    const vetOn = flags.veterinary_clinic;
 
-    let doctors = flags.clinics_consultations ? s.doctors : [];
-    if (!flags.veterinary_clinic) doctors = doctors.filter((d) => d.sector !== 'vet');
+    const branches = flags.multi_branch ? s.branches : s.branches.slice(0, 1);
+    const specialties = s.specialties.filter(
+      (sp) => (sp.sector === 'human' && humanOn) || (sp.sector === 'vet' && vetOn)
+    );
+
+    let doctors = s.doctors.filter(
+      (d) => (d.sector === 'human' && humanOn && flags.clinics_consultations) || (d.sector === 'vet' && vetOn)
+    );
     if (!flags.multi_doctor && doctors.length > 1) doctors = doctors.slice(0, 1);
+
+    const staffMembers =
+      flags.staff_hr || flags.nursing_staff || flags.security_gates
+        ? s.staffMembers.filter((st) => {
+            if (st.division === 'security') return flags.security_gates;
+            if (st.division === 'nursing') return flags.nursing_staff || flags.staff_hr;
+            if (st.division === 'pharmacy') return flags.pharmacy_division || flags.staff_hr;
+            return flags.staff_hr;
+          })
+        : [];
 
     return {
       facility: s.facility,
@@ -147,10 +222,14 @@ export const localEngine = {
       specialties,
       doctors,
       nursingStaff: flags.nursing_staff ? s.nursingStaff : [],
-      labTests: flags.medical_lab ? s.labTests : [],
-      radiologyExams: flags.radiology_imaging ? s.radiologyExams : [],
-      dialysisServices: flags.dialysis_specialized ? s.dialysisServices : [],
-      vetServices: flags.veterinary_clinic ? s.vetServices : [],
+      hospitalServices: humanOn && flags.hospital_wing ? s.hospitalServices : [],
+      pharmacyItems: flags.pharmacy_division ? s.pharmacyItems : [],
+      staffMembers,
+      securityLogs: flags.security_gates ? s.securityLogs : [],
+      labTests: humanOn && flags.medical_lab ? s.labTests : [],
+      radiologyExams: humanOn && flags.radiology_imaging ? s.radiologyExams : [],
+      dialysisServices: humanOn && flags.dialysis_specialized ? s.dialysisServices : [],
+      vetServices: vetOn ? s.vetServices : [],
       user: this.getCurrentUser(),
     };
   },
@@ -168,10 +247,19 @@ export const localEngine = {
     return { user: sanitizeUser(u), token: `local-${u.id}` };
   },
 
-  register(payload: { fullName: string; email: string; phone: string; password: string }): {
-    user: UserAccount;
-    token: string;
-  } {
+  register(payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+    accountType?: 'patient' | 'staff';
+    nationalId?: string;
+    jobTitle?: StaffMember['jobTitle'];
+    division?: StaffMember['division'];
+    departmentOrGate?: string;
+    branchId?: string;
+    shiftHours?: string;
+  }): { user: UserAccount; token: string } {
     const s = loadState();
     if (!s.featureFlags.accounts_auth) {
       throw new Error('إنشاء الحسابات مقفول حالياً من قِبل المالك.');
@@ -180,21 +268,50 @@ export const localEngine = {
     if (!phone.valid) throw new Error('يرجى إدخال رقم هاتف مصري صحيح (010/011/012/015).');
     if (payload.fullName.trim().length < 2) throw new Error('يرجى إدخال الاسم الكامل.');
     if (payload.password.length < 6) throw new Error('كلمة المرور يجب أن لا تقل عن 6 أحرف.');
+
+    const accountType = payload.accountType === 'staff' ? 'staff' : 'patient';
+    let nidClean = '';
+    if (accountType === 'staff') {
+      const nid = normalizeNationalId(payload.nationalId || '');
+      if (!nid.valid) throw new Error('رقم البطاقة الشخصية (الرقم القومي) يجب أن يكون 14 رقماً.');
+      nidClean = nid.clean;
+    }
+
     const cleanEmail = payload.email.trim().toLowerCase();
     if (s.users.some((x) => x.email.toLowerCase() === cleanEmail)) {
       throw new Error('هذا البريد الإلكتروني مسجل بالفعل.');
     }
+    const nowIso = new Date().toISOString();
+    const role: UserRole = accountType === 'staff' ? 'staff' : 'patient';
     const rec = {
       id: `usr-${Math.random().toString(36).slice(2, 9)}`,
       fullName: payload.fullName.trim(),
       email: cleanEmail,
       phone: phone.local,
-      role: 'patient' as UserRole,
+      role,
       password: payload.password,
       isActive: true,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
     s.users.unshift(rec);
+
+    if (accountType === 'staff') {
+      s.staffMembers.unshift({
+        id: `stf-${Math.random().toString(36).slice(2, 8)}`,
+        fullName: payload.fullName.trim(),
+        nationalId: nidClean,
+        jobTitle: payload.jobTitle || 'موظف استقبال',
+        division: payload.division || 'admin',
+        departmentOrGate: payload.departmentOrGate || 'الإدارة والاستقبال',
+        branchId: payload.branchId || s.branches[0]?.id || 'br-maadi',
+        phone: phone.local,
+        shiftHours: payload.shiftHours || 'صباحي 09:00 - 17:00',
+        isActive: true,
+        loginEmail: cleanEmail,
+        createdAt: nowIso,
+      });
+    }
+
     saveState(s);
     localStorage.setItem(SESSION_KEY, rec.id);
     return { user: sanitizeUser(rec), token: `local-${rec.id}` };
@@ -380,7 +497,8 @@ export const localEngine = {
     const created: Doctor = {
       id: `doc-${Math.random().toString(36).slice(2, 7)}`,
       nameAr: doc.nameAr || 'د. طبيب جديد',
-      titleAr: doc.titleAr || 'أخصائي',
+      titleAr: doc.titleAr || doc.rankAr || 'أخصائي',
+      rankAr: doc.rankAr || 'أخصائي',
       specialtyId: doc.specialtyId || s.specialties[0]?.id || 'spec-internal',
       branchId: doc.branchId || s.branches[0]?.id || 'br-maadi',
       sector: doc.sector || 'human',
@@ -400,13 +518,21 @@ export const localEngine = {
 
   replaceDoctor(
     id: string,
-    payload: { newNameAr: string; newTitleAr?: string; consultationPrice?: number; followupPrice?: number; bioAr?: string }
+    payload: {
+      newNameAr: string;
+      newTitleAr?: string;
+      newRankAr?: Doctor['rankAr'];
+      consultationPrice?: number;
+      followupPrice?: number;
+      bioAr?: string;
+    }
   ): Doctor {
     const s = loadState();
     const d = s.doctors.find((x) => x.id === id);
     if (!d) throw new Error('الطبيب غير موجود.');
     d.nameAr = payload.newNameAr.trim();
     if (payload.newTitleAr !== undefined) d.titleAr = payload.newTitleAr;
+    if (payload.newRankAr !== undefined) d.rankAr = payload.newRankAr;
     if (payload.consultationPrice !== undefined) d.consultationPrice = Number(payload.consultationPrice);
     if (payload.followupPrice !== undefined) d.followupPrice = Number(payload.followupPrice);
     if (payload.bioAr !== undefined) d.bioAr = payload.bioAr;
@@ -417,6 +543,170 @@ export const localEngine = {
   deleteDoctor(id: string): void {
     const s = loadState();
     s.doctors = s.doctors.filter((x) => x.id !== id);
+    saveState(s);
+  },
+
+  saveHospitalService(svc: Partial<HospitalService> & { id?: string }): HospitalService {
+    const s = loadState();
+    if (svc.id) {
+      const idx = s.hospitalServices.findIndex((x) => x.id === svc.id);
+      if (idx >= 0) {
+        s.hospitalServices[idx] = { ...s.hospitalServices[idx], ...svc };
+        saveState(s);
+        return s.hospitalServices[idx];
+      }
+    }
+    const created: HospitalService = {
+      id: `hosp-${Math.random().toString(36).slice(2, 7)}`,
+      nameAr: svc.nameAr || 'خدمة مستشفى جديدة',
+      wingCategory: svc.wingCategory || 'الأقسام الداخلية',
+      unitId: svc.unitId || 'hosp-room-101',
+      unitNameAr: svc.unitNameAr || 'القسم الداخلي',
+      priceEgp: Number(svc.priceEgp ?? 1200),
+      durationMinutes: Number(svc.durationMinutes ?? 60),
+      notesAr: svc.notesAr || '',
+      isActive: true,
+    };
+    s.hospitalServices.push(created);
+    saveState(s);
+    return created;
+  },
+
+  deleteHospitalService(id: string): void {
+    const s = loadState();
+    s.hospitalServices = s.hospitalServices.filter((x) => x.id !== id);
+    saveState(s);
+  },
+
+  savePharmacyItem(item: Partial<PharmacyItem> & { id?: string }): PharmacyItem {
+    const s = loadState();
+    if (item.id) {
+      const idx = s.pharmacyItems.findIndex((x) => x.id === item.id);
+      if (idx >= 0) {
+        s.pharmacyItems[idx] = { ...s.pharmacyItems[idx], ...item };
+        saveState(s);
+        return s.pharmacyItems[idx];
+      }
+    }
+    const created: PharmacyItem = {
+      id: `ph-${Math.random().toString(36).slice(2, 7)}`,
+      code: item.code || `MED-${Math.floor(100 + Math.random() * 899)}`,
+      nameAr: item.nameAr || 'صنف دوائي جديد',
+      category: item.category || 'أدوية',
+      stockQty: Number(item.stockQty ?? 20),
+      priceEgp: Number(item.priceEgp ?? 100),
+      requiresPrescription: Boolean(item.requiresPrescription),
+      expiryDate: item.expiryDate || '2027-12-31',
+      notesAr: item.notesAr || '',
+      isActive: true,
+    };
+    s.pharmacyItems.push(created);
+    saveState(s);
+    return created;
+  },
+
+  dispensePharmacyItem(id: string, quantity = 1): PharmacyItem {
+    const s = loadState();
+    const item = s.pharmacyItems.find((x) => x.id === id);
+    if (!item) throw new Error('الصنف غير موجود.');
+    if (item.stockQty < quantity) throw new Error('الكمية المتاحة بالمخزن لا تكفي.');
+    item.stockQty -= quantity;
+    saveState(s);
+    return item;
+  },
+
+  deletePharmacyItem(id: string): void {
+    const s = loadState();
+    s.pharmacyItems = s.pharmacyItems.filter((x) => x.id !== id);
+    saveState(s);
+  },
+
+  listStaffMembers(): StaffMember[] {
+    return loadState().staffMembers;
+  },
+
+  saveStaffMember(
+    member: Partial<StaffMember> & { id?: string; loginPassword?: string }
+  ): StaffMember {
+    const s = loadState();
+    const nid = normalizeNationalId(member.nationalId || '');
+    if (!nid.valid) throw new Error('رقم البطاقة الشخصية (الرقم القومي) إلزامي ويجب أن يكون 14 رقماً.');
+    const phone = normalizeEgyptPhone(member.phone || '');
+    if (!phone.valid) throw new Error('يرجى إدخال رقم هاتف مصري صحيح (010/011/012/015).');
+    if (!(member.fullName || '').trim()) throw new Error('يرجى إدخال الاسم الكامل.');
+
+    if (member.id) {
+      const idx = s.staffMembers.findIndex((x) => x.id === member.id);
+      if (idx >= 0) {
+        s.staffMembers[idx] = {
+          ...s.staffMembers[idx],
+          ...member,
+          fullName: member.fullName!.trim(),
+          nationalId: nid.clean,
+          phone: phone.local,
+        };
+        saveState(s);
+        return s.staffMembers[idx];
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const email = (member.loginEmail || '').trim().toLowerCase();
+    if (email && (member.loginPassword || '').length >= 6) {
+      if (!s.users.some((u) => u.email.toLowerCase() === email)) {
+        s.users.unshift({
+          id: `usr-${Math.random().toString(36).slice(2, 8)}`,
+          fullName: member.fullName!.trim(),
+          email,
+          phone: phone.local,
+          role: 'staff',
+          password: member.loginPassword!,
+          isActive: member.isActive !== false,
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    const created: StaffMember = {
+      id: `stf-${Math.random().toString(36).slice(2, 8)}`,
+      fullName: member.fullName!.trim(),
+      nationalId: nid.clean,
+      jobTitle: member.jobTitle || 'موظف استقبال',
+      division: member.division || 'admin',
+      departmentOrGate: member.departmentOrGate || 'العيادات الخارجية',
+      branchId: member.branchId || s.branches[0]?.id || 'br-maadi',
+      phone: phone.local,
+      shiftHours: member.shiftHours || 'صباحي 09:00 - 17:00',
+      isActive: member.isActive !== false,
+      loginEmail: email,
+      createdAt: nowIso,
+    };
+    s.staffMembers.unshift(created);
+    saveState(s);
+    return created;
+  },
+
+  deleteStaffMember(id: string): void {
+    const s = loadState();
+    s.staffMembers = s.staffMembers.filter((x) => x.id !== id);
+    saveState(s);
+  },
+
+  addSecurityLog(log: Omit<SecurityGateLog, 'id' | 'createdAt'>): SecurityGateLog {
+    const s = loadState();
+    const created: SecurityGateLog = {
+      id: `sec-${Math.random().toString(36).slice(2, 8)}`,
+      ...log,
+      createdAt: new Date().toISOString(),
+    };
+    s.securityLogs.unshift(created);
+    saveState(s);
+    return created;
+  },
+
+  deleteSecurityLog(id: string): void {
+    const s = loadState();
+    s.securityLogs = s.securityLogs.filter((x) => x.id !== id);
     saveState(s);
   },
 
@@ -636,9 +926,19 @@ export const localEngine = {
     if (!payload.items.length) throw new Error('سلة الخدمات فارغة.');
 
     for (const item of payload.items) {
-      const f = CAT_FEATURE[item.category];
-      if (!s.featureFlags[f]) {
+      const reqFlags = CAT_FEATURES[item.category];
+      if (!reqFlags || reqFlags.some((f) => !s.featureFlags[f])) {
         throw new Error(`القسم المطلوب (${item.serviceName}) مقفول حالياً من قِبل المالك.`);
+      }
+      if (item.category === 'clinic' && item.resourceKey.startsWith('doctor:')) {
+        const docId = item.resourceKey.replace('doctor:', '');
+        const doc = s.doctors.find((d) => d.id === docId);
+        if (doc?.sector === 'vet' && !s.featureFlags.veterinary_clinic) {
+          throw new Error('القطاع البيطري مقفول حالياً.');
+        }
+        if (doc?.sector !== 'vet' && !s.featureFlags.human_medicine) {
+          throw new Error('الطب البشري مقفول حالياً.');
+        }
       }
     }
 
@@ -648,36 +948,45 @@ export const localEngine = {
     const bookingId = `bk-${Math.random().toString(36).slice(2, 9)}`;
 
     for (const item of payload.items) {
+      const isTimed = item.category !== 'pharmacy';
       const startMin = parseMinutes(item.startTime);
       if (startMin < 0) throw new Error(`توقيت غير صالح للخدمة ${item.serviceName}`);
-      if (item.appointmentDate < today || (item.appointmentDate === today && startMin <= nowMin)) {
-        throw new Error(`لا يمكن الحجز في موعد قديم أو منقضٍ (${item.appointmentDate} ${item.startTime}).`);
+      if (isTimed && (item.appointmentDate < today || (item.appointmentDate === today && startMin <= nowMin))) {
+        const dayAr = getArabicDayName(item.appointmentDate);
+        throw new Error(
+          `لا يمكن الحجز في موعد قديم أو منقضٍ (يوم ${dayAr} ${item.appointmentDate} الساعة ${formatArabicTime12h(item.startTime)}).`
+        );
       }
       const dur = Math.max(10, Math.min(360, item.durationMinutes || 20));
       const endMin = startMin + dur;
 
-      const conflictExisting = activeItems.find(
-        (ex) =>
-          ex.resourceKey === item.resourceKey &&
-          ex.appointmentDate === item.appointmentDate &&
-          ex.startMinutes < endMin &&
-          ex.endMinutes > startMin
-      );
-      if (conflictExisting) {
-        throw new Error(
-          `الموعد محجوز بالفعل (تعارض زمني) على ${item.resourceLabel} بتاريخ ${item.appointmentDate} الساعة ${conflictExisting.startTime}. يرجى اختيار توقيت آخر.`
+      if (isTimed) {
+        const dayAr = getArabicDayName(item.appointmentDate);
+        const conflictExisting = activeItems.find(
+          (ex) =>
+            ex.resourceKey === item.resourceKey &&
+            ex.appointmentDate === item.appointmentDate &&
+            ex.startMinutes < endMin &&
+            ex.endMinutes > startMin
         );
-      }
+        if (conflictExisting) {
+          throw new Error(
+            `مرفوض (منع التداخل): الموعد محجوز مسبقاً على ${item.resourceLabel} يوم ${dayAr} ${item.appointmentDate} الساعة ${formatArabicTime12h(conflictExisting.startTime)}. يرجى اختيار توقيت آخر.`
+          );
+        }
 
-      const conflictCart = prepared.find(
-        (ex) =>
-          ex.resourceKey === item.resourceKey &&
-          ex.appointmentDate === item.appointmentDate &&
-          ex.startMinutes < endMin &&
-          ex.endMinutes > startMin
-      );
-      if (conflictCart) {
-        throw new Error(`يوجد تعارض زمني داخل نفس السلة على ${item.resourceLabel} في ${item.startTime}.`);
+        const conflictCart = prepared.find(
+          (ex) =>
+            ex.resourceKey === item.resourceKey &&
+            ex.appointmentDate === item.appointmentDate &&
+            ex.startMinutes < endMin &&
+            ex.endMinutes > startMin
+        );
+        if (conflictCart) {
+          throw new Error(
+            `يوجد تعارض زمني داخل نفس السلة على ${item.resourceLabel} يوم ${dayAr} ${item.appointmentDate} الساعة ${formatArabicTime12h(item.startTime)}.`
+          );
+        }
       }
 
       prepared.push({
@@ -729,7 +1038,10 @@ export const localEngine = {
 
     const facWa = normalizeEgyptPhone(s.facility.whatsapp).whatsapp || '201022334455';
     const summaryText = prepared
-      .map((i, idx) => `${idx + 1}. ${i.serviceName} (${i.appointmentDate} - ${i.startTime}) = ${i.priceEgp} EGP`)
+      .map(
+        (i, idx) =>
+          `${idx + 1}. ${i.serviceName} (${getArabicDayName(i.appointmentDate)} ${i.appointmentDate} - ${formatArabicTime12h(i.startTime)}) = ${i.priceEgp} EGP`
+      )
       .join('\n');
     const waUrl = `https://wa.me/${facWa}?text=${encodeURIComponent(
       `حجز مؤكد - ${s.facility.nameAr}\nالرقم المرجعي: ${refCode}\nالاسم: ${name}\nالهاتف: ${phone.local}\n${summaryText}\nالإجمالي: ${total} ج.م (EGP)`
@@ -738,8 +1050,9 @@ export const localEngine = {
     return { booking, whatsappUrl: waUrl };
   },
 
-  listBookings(): Booking[] {
+  listBookings(publicDoctorFilter = false): Booking[] {
     const s = loadState();
+    if (publicDoctorFilter) return s.bookings.filter((b) => b.status !== 'cancelled');
     const u = this.getCurrentUser();
     if (!u) return [];
     if (u.role === 'patient') return s.bookings.filter((b) => b.userId === u.id);

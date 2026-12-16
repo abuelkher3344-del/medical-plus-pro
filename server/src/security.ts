@@ -76,6 +76,11 @@ export function normalizeEgyptPhone(raw: string): { valid: boolean; local: strin
   return { valid, local, whatsapp };
 }
 
+export function normalizeNationalId(raw: string): { valid: boolean; clean: string } {
+  const clean = raw.replace(/\D/g, '');
+  return { valid: /^\d{14}$/.test(clean), clean };
+}
+
 export interface AuthenticatedRequest extends Request {
   user?: TokenPayload;
   ownerTokenUnlocked?: boolean;
@@ -151,15 +156,17 @@ export function isFeatureEnabled(db: DatabaseSync, key: FeatureKey): boolean {
   return row ? row.enabled === 1 : false;
 }
 
-export function requireFeature(db: DatabaseSync, key: FeatureKey) {
+export function requireFeature(db: DatabaseSync, ...keys: FeatureKey[]) {
   return (_req: Request, res: Response, next: NextFunction): void => {
-    if (!isFeatureEnabled(db, key)) {
-      res.status(403).json({
-        error: 'MODULE_LOCKED',
-        feature: key,
-        message: 'هذه الميزة مقفولة حالياً من قِبل المالك ولا يمكن استخدامها إلا بعد فتحها.',
-      });
-      return;
+    for (const key of keys) {
+      if (!isFeatureEnabled(db, key)) {
+        res.status(403).json({
+          error: 'MODULE_LOCKED',
+          feature: key,
+          message: 'هذا القسم أو الميزة مقفولة حالياً من قِبل المالك ولا يمكن استخدامها إلا بعد فتحها بكلمة مرور المالك.',
+        });
+        return;
+      }
     }
     next();
   };
