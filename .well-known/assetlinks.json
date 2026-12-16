@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.abuelkher3344_del.medicalpluspro",
+      "sha256_cert_fingerprints": [
+        "F5:B7:61:D0:33:DC:FC:D7:D2:CB:4B:A0:53:E7:89:0D:2F:99:8B:34:1D:A4:13:8D:73:0E:AD:F9:2C:42:7F:06"
+      ]
+    }
+  }
+]
